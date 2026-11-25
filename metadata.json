@@ -1,0 +1,6 @@
+{
+  "name": "Amanah Kas — Panti & Baksos Yatim Piatu",
+  "description": "Website dan dashboard transparansi pemasukan, pengeluaran, program bakti sosial, serta dokumentasi panti asuhan yatim piatu berbasis Bootstrap.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
