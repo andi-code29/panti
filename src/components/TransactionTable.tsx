@@ -9,8 +9,10 @@ import {
 
 interface TransactionTableProps {
   transactions: Transaction[];
-  onAddNew: () => void;
-  onEdit: (tx: Transaction) => void;
+  selectedPeriod: string;
+  onSelectPeriod: (period: string) => void;
+  onOpenInfaqModal: () => void;
+  onOpenExpenseModal: () => void;
   onDelete: (id: string) => void;
   onViewDetail: (tx: Transaction) => void;
   onExportFilteredCsv: (filtered: Transaction[]) => void;
@@ -19,8 +21,10 @@ interface TransactionTableProps {
 
 export function TransactionTable({
   transactions,
-  onAddNew,
-  onEdit,
+  selectedPeriod,
+  onSelectPeriod,
+  onOpenInfaqModal,
+  onOpenExpenseModal,
   onDelete,
   onViewDetail,
   onExportFilteredCsv,
@@ -29,7 +33,6 @@ export function TransactionTable({
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | TransactionType>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [monthFilter, setMonthFilter] = useState<string>('all');
   const [sortOrder, setSortOrder] = useState<'date_desc' | 'date_asc' | 'amount_desc'>('date_desc');
   const [page, setPage] = useState(1);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -60,7 +63,10 @@ export function TransactionTable({
     const result = transactions.filter((tx) => {
       if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
       if (categoryFilter !== 'all' && tx.category !== categoryFilter) return false;
-      if (monthFilter !== 'all' && (tx.periodMonth ?? getMonthKey(tx.date)) !== monthFilter) {
+      if (
+        selectedPeriod !== 'all' &&
+        (tx.periodMonth ?? getMonthKey(tx.date)) !== selectedPeriod
+      ) {
         return false;
       }
       if (query) {
@@ -76,16 +82,16 @@ export function TransactionTable({
       if (sortOrder === 'amount_desc') return b.amount - a.amount;
       return b.date.localeCompare(a.date);
     });
-  }, [transactions, searchQuery, typeFilter, categoryFilter, monthFilter, sortOrder]);
+  }, [transactions, searchQuery, typeFilter, categoryFilter, selectedPeriod, sortOrder]);
 
-  const filteredSummary = useMemo(() => {
-    let income = 0;
-    let expense = 0;
+  const filteredCounts = useMemo(() => {
+    let incomeCount = 0;
+    let expenseCount = 0;
     for (const tx of filteredTransactions) {
-      if (tx.type === 'pemasukan') income += tx.amount;
-      else expense += tx.amount;
+      if (tx.type === 'pemasukan') incomeCount += 1;
+      else expenseCount += 1;
     }
-    return { income, expense };
+    return { incomeCount, expenseCount };
   }, [filteredTransactions]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / pageSize));
@@ -99,7 +105,7 @@ export function TransactionTable({
     setSearchQuery('');
     setTypeFilter('all');
     setCategoryFilter('all');
-    setMonthFilter('all');
+    onSelectPeriod('all');
     setSortOrder('date_desc');
     setPage(1);
   };
@@ -108,24 +114,40 @@ export function TransactionTable({
     searchQuery !== '' ||
     typeFilter !== 'all' ||
     categoryFilter !== 'all' ||
-    monthFilter !== 'all';
+    selectedPeriod !== 'all';
 
   return (
     <section id="buku-kas" className="pb-5">
       <div className="container-xl">
         <div className="editorial-card p-4">
-          {/* Header & Primary Table Actions */}
+          {/* Header & Automatic Menu Actions */}
           <div className="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
             <div>
               <h2 className="font-display fs-4 fw-semibold mb-1">
-                Buku Kas Pemasukan &amp; Pengeluaran
+                Buku Kas Pemasukan &amp; Pengeluaran Otomatis
               </h2>
               <p className="mb-0" style={{ fontSize: '0.875rem', color: 'var(--ink-muted)' }}>
-                Catatan transaksi terverifikasi lengkap dengan nomor referensi, sumber donasi, dan pos penyaluran.
+                Transaksi masuk otomatis dari fitur Infaq dan Pengeluaran lengkap dengan lampiran bukti.
               </p>
             </div>
 
             <div className="d-flex flex-wrap align-items-center gap-2 no-print">
+              <button
+                type="button"
+                onClick={onOpenInfaqModal}
+                className="btn btn-brand btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
+              >
+                <i className="bi bi-heart-fill" aria-hidden="true" />
+                <span>Infaq</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenExpenseModal}
+                className="btn btn-brand-outline btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
+              >
+                <i className="bi bi-receipt" aria-hidden="true" />
+                <span>Pengeluaran</span>
+              </button>
               <button
                 type="button"
                 onClick={() => onExportFilteredCsv(filteredTransactions)}
@@ -140,7 +162,7 @@ export function TransactionTable({
                 className="btn btn-brand-outline btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
               >
                 <i className="bi bi-printer" aria-hidden="true" />
-                <span>Cetak Laporan</span>
+                <span>Cetak</span>
               </button>
 
               {!confirmReset ? (
@@ -148,14 +170,14 @@ export function TransactionTable({
                   type="button"
                   onClick={() => setConfirmReset(true)}
                   className="btn btn-brand-outline btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
-                  title="Kembalikan data contoh awal"
+                  title="Kembalikan data resmi Excel"
                 >
                   <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
-                  <span>Reset Data</span>
+                  <span>Reset</span>
                 </button>
               ) : (
                 <div className="d-inline-flex align-items-center gap-1 border rounded px-2 py-1 bg-light">
-                  <span className="small text-muted me-1">Reset ke awal?</span>
+                  <span className="small text-muted me-1">Reset data?</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -176,15 +198,6 @@ export function TransactionTable({
                   </button>
                 </div>
               )}
-
-              <button
-                type="button"
-                onClick={onAddNew}
-                className="btn btn-brand btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
-              >
-                <i className="bi bi-plus-lg" aria-hidden="true" />
-                <span>Tambah Transaksi</span>
-              </button>
             </div>
           </div>
 
@@ -270,9 +283,9 @@ export function TransactionTable({
               <select
                 className="form-select form-select-sm"
                 aria-label="Filter bulan"
-                value={monthFilter}
+                value={selectedPeriod}
                 onChange={(e) => {
-                  setMonthFilter(e.target.value);
+                  onSelectPeriod(e.target.value);
                   setPage(1);
                 }}
               >
@@ -301,14 +314,14 @@ export function TransactionTable({
             </div>
           </div>
 
-          {/* Filtered Subtotal Summary Bar */}
+          {/* Filtered Count Summary Bar */}
           <div
             className="editorial-card-subtle px-3 py-2 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-3"
             style={{ fontSize: '0.82rem' }}
           >
             <div className="d-flex flex-wrap align-items-center gap-2 text-muted">
               <span>
-                Menampilkan <strong className="text-dark font-mono-tabular">{filteredTransactions.length}</strong> transaksi
+                Menampilkan <strong className="text-dark font-mono-tabular">{filteredTransactions.length}</strong> catatan buku kas
               </span>
               {hasActiveFilter && (
                 <button
@@ -322,18 +335,19 @@ export function TransactionTable({
               )}
             </div>
 
-            <div className="d-flex flex-wrap align-items-center gap-4">
+            <div className="d-flex flex-wrap align-items-center gap-3 text-muted">
               <span>
-                <span className="text-muted me-1">Subtotal Masuk:</span>
                 <span className="font-mono-tabular fw-semibold" style={{ color: 'var(--income-text)' }}>
-                  {formatRupiah(filteredSummary.income)}
-                </span>
+                  {filteredCounts.incomeCount}
+                </span>{' '}
+                catatan infaq/masuk
               </span>
+              <span aria-hidden="true">·</span>
               <span>
-                <span className="text-muted me-1">Subtotal Keluar:</span>
                 <span className="font-mono-tabular fw-semibold" style={{ color: 'var(--expense-text)' }}>
-                  {formatRupiah(filteredSummary.expense)}
-                </span>
+                  {filteredCounts.expenseCount}
+                </span>{' '}
+                catatan penyaluran/keluar
               </span>
             </div>
           </div>
@@ -344,7 +358,7 @@ export function TransactionTable({
               <i className="bi bi-journal-x fs-2 text-muted d-block mb-2" aria-hidden="true" />
               <h3 className="fs-6 fw-semibold mb-1">Tidak ada transaksi yang cocok</h3>
               <p className="text-muted small mb-3">
-                Coba ubah kata kunci pencarian atau filter bulan, atau catat transaksi baru.
+                Coba ubah kata kunci pencarian atau filter bulan, atau catat lewat Infaq / Pengeluaran.
               </p>
               <div className="d-flex justify-content-center gap-2">
                 {hasActiveFilter && (
@@ -352,8 +366,8 @@ export function TransactionTable({
                     Reset Filter
                   </button>
                 )}
-                <button type="button" onClick={onAddNew} className="btn btn-brand btn-sm">
-                  Catat Transaksi Pertama
+                <button type="button" onClick={onOpenInfaqModal} className="btn btn-brand btn-sm">
+                  Catat Infaq
                 </button>
               </div>
             </div>
@@ -371,7 +385,7 @@ export function TransactionTable({
                       Nominal
                     </th>
                     <th scope="col" className="text-end no-print">
-                      Aksi
+                      Bukti / Aksi
                     </th>
                   </tr>
                 </thead>
@@ -412,8 +426,15 @@ export function TransactionTable({
                           <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
                             {isIncome ? 'Donatur: ' : 'Penerima: '}
                             <span>{tx.counterparty}</span>
-                            <span className="mx-1" aria-hidden="true">·</span>
-                            <span>PJ: {tx.pic}</span>
+                            {tx.attachmentUrl && (
+                              <>
+                                <span className="mx-1" aria-hidden="true">·</span>
+                                <span style={{ color: 'var(--emerald-brand)' }}>
+                                  <i className="bi bi-paperclip me-1" aria-hidden="true" />
+                                  Lampiran terlampir
+                                </span>
+                              </>
+                            )}
                           </div>
                         </td>
                         <td className="text-nowrap" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
@@ -459,19 +480,10 @@ export function TransactionTable({
                                 type="button"
                                 onClick={() => onViewDetail(tx)}
                                 className="btn btn-light border"
-                                title="Lihat detail bukti"
+                                title="Lihat detail & lampiran bukti"
                                 aria-label={`Detail ${tx.referenceCode}`}
                               >
                                 <i className="bi bi-eye" aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onEdit(tx)}
-                                className="btn btn-light border"
-                                title="Ubah transaksi"
-                                aria-label={`Ubah ${tx.referenceCode}`}
-                              >
-                                <i className="bi bi-pencil" aria-hidden="true" />
                               </button>
                               <button
                                 type="button"

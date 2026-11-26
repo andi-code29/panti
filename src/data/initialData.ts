@@ -23,19 +23,16 @@ export const ORGANIZATION_INFO = {
 };
 
 export const INCOME_CATEGORIES: IncomeCategory[] = [
-  'Donasi Tunai & Transfer',
-  'Zakat, Infaq & Sedekah',
-  'Donatur Tetap Bulanan',
-  'Bantuan Lembaga & CSR',
-  'Wakaf & Hibah Khusus',
+  'Donatur Kemas Zona C (Transfer)',
+  'Donasi Tunai (Cash) & Eksternal',
+  'Saldo Awal (Pra-Juli 2026)',
 ];
 
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
-  'Sembako & Konsumsi Anak',
-  'Pendidikan & Beasiswa',
-  'Kesehatan & Nutrisi',
-  'Baksos Masyarakat',
-  'Operasional & Utilitas Panti',
+  'Sembako & Bahan Pangan',
+  'Susu, Snack & Konsumsi',
+  'Santunan, Baju & Kegiatan Panti',
+  'Perlengkapan Bayi, Mandi & Kebersihan',
 ];
 
 export const PAYMENT_METHODS: PaymentMethod[] = [
@@ -50,42 +47,42 @@ export const INITIAL_TRANSACTIONS = REAL_EXCEL_TRANSACTIONS;
 export const CHARITY_PROGRAMS: CharityProgram[] = [
   {
     id: 'prog-sembako',
-    title: 'Sembako, Susu & Konsumsi Panti',
-    subtitle: 'Beras, telur, susu anak, mie, sarden & kue basah',
-    category: 'Sembako & Konsumsi Anak',
-    targetBudget: 3000000,
-    beneficiaries: 'Anak Asuh & Nenek Panti LKSA IZMI',
-    schedule: 'Penyaluran Juli, Agustus & September 2026',
+    title: 'Sembako & Bahan Pangan Panti',
+    subtitle: 'Beras 5kg, telur ayam, mie instan, sarden & air mineral',
+    category: 'Sembako & Bahan Pangan',
+    targetBudget: 2000000,
+    beneficiaries: 'Anak Asuh & Dapur Yayasan LKSA IZMI',
+    schedule: 'Belanja Juli, Agustus & September 2026',
     imageUrl: '/src/assets/images/real/drive_sep11_0.jpg',
     imageAlt: 'Penyerahan paket beras dan mie instan bersama anak-anak Panti Asuhan LKSA IZMI',
     description:
-      'Belanja kebutuhan pangan pokok meliputi beras 5kg, telur ayam, susu SGM & Clevo, sarden, mie goreng, biskuit, air mineral, serta kue basah untuk kegiatan panti.',
+      'Belanja kebutuhan pangan pokok panti meliputi beras Nona Manis/karung, telur ayam, Indomie, Mie Sedaap, sarden Maya tomat/cabai, serta air mineral Cleo & Quavit.',
   },
   {
-    id: 'prog-kesehatan',
-    title: 'Perlengkapan Kebersihan, Popok & Kesehatan',
-    subtitle: 'Popok bayi, minyak telon, kayu putih, sabun & pasta gigi',
-    category: 'Kesehatan & Nutrisi',
-    targetBudget: 1500000,
+    id: 'prog-perlengkapan',
+    title: 'Perlengkapan Bayi, Mandi & Kebersihan',
+    subtitle: 'Popok Mamy Poko & Merries, minyak telon, MKP, sabun & pasta gigi',
+    category: 'Perlengkapan Bayi, Mandi & Kebersihan',
+    targetBudget: 1000000,
     beneficiaries: 'Balita & Penghuni Asrama LKSA IZMI',
     schedule: 'Belanja rutin Juli–September 2026',
     imageUrl: '/src/assets/images/real/drive_aug31_0.jpg',
     imageAlt: 'Kebersamaan relawan Kemas Zona C bersama balita dan anak-anak LKSA IZMI',
     description:
-      'Pengadaan popok Mamy Poko & Merries, minyak telon My Baby, minyak kayu putih Caplang, pasta gigi Pepsodent, sabun Nuvo/Lifebuoy, sampo, detergen, dan Soffel.',
+      'Pengadaan popok Mamy Poko & Merries, minyak telon My Baby, minyak kayu putih Caplang, Pepsodent, sabun Nuvo/Lifebuoy, sampo, Rinso/Gentle Gen/Sosoft, dan Soffel.',
   },
   {
-    id: 'prog-baksos',
-    title: 'Santunan, Baju Anak & Games Edukatif',
-    subtitle: 'Amplop nenek panti, baju anak & hadiah games panti',
-    category: 'Baksos Masyarakat',
-    targetBudget: 1200000,
+    id: 'prog-santunan',
+    title: 'Santunan, Baju Anak & Games Panti',
+    subtitle: 'Amplop nenek panti, baju anak & perlengkapan games panti',
+    category: 'Santunan, Baju & Kegiatan Panti',
+    targetBudget: 1000000,
     beneficiaries: 'Anak Yatim & Nenek Penghuni Panti',
     schedule: 'Kegiatan kunjungan langsung di Kota Bumi',
     imageUrl: '/src/assets/images/real/drive_oct23_1.jpg',
     imageAlt: 'Tim Kemas Zona C Paragon berfoto bersama anak-anak asuh saat kegiatan baksos LKSA IZMI',
     description:
-      'Penyaluran santunan amplop nenek panti, pengadaan pakaian anak panti, serta perlengkapan games interaktif dan kebersamaan di halaman Yayasan LKSA IZMI.',
+      'Penyaluran santunan amplop nenek panti, pengadaan baju anak panti, hadiah games panti, kertas HVS kegiatan, serta perlengkapan kunjungan langsung di LKSA IZMI.',
   },
 ];
 

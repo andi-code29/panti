@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { CashflowCharts } from './components/CashflowCharts';
 import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
-import { KpiStrip } from './components/KpiStrip';
+import { KpiStrip, SheetOption } from './components/KpiStrip';
 import {
+  ExpenseModal,
+  InfaqModal,
   PhotoLightboxModal,
   SourceInfoModal,
   TransactionDetailModal,
-  TransactionFormModal,
 } from './components/Modals';
 import { Navbar } from './components/Navbar';
 import { ProgramsAndGallery } from './components/ProgramsAndGallery';
@@ -21,12 +22,10 @@ import {
   ExpenseCategory,
   GalleryPhoto,
   Transaction,
-  TransactionCategory,
-  TransactionType,
 } from './types/finance';
-import { exportTransactionsToCsv } from './utils/formatters';
+import { exportTransactionsToCsv, formatShortMonthID, getMonthKey } from './utils/formatters';
 
-const STORAGE_KEY = 'baksos_kemas_zonac_excel_v3';
+const STORAGE_KEY = 'baksos_kemas_zonac_excel_v5';
 
 export default function App() {
   const [transactions, setTransactions] = useState<Transaction[]>(() => {
@@ -44,13 +43,13 @@ export default function App() {
     return INITIAL_TRANSACTIONS;
   });
 
-  const [formModalOpen, setFormModalOpen] = useState(false);
-  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
-  const [presetType, setPresetType] = useState<TransactionType | undefined>(undefined);
-  const [presetCategory, setPresetCategory] = useState<TransactionCategory | undefined>(
+  const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
+  const [infaqModalOpen, setInfaqModalOpen] = useState(false);
+  const [expenseModalOpen, setExpenseModalOpen] = useState(false);
+  const [presetExpenseCategory, setPresetExpenseCategory] = useState<ExpenseCategory | undefined>(
     undefined
   );
-  const [presetDescription, setPresetDescription] = useState<string | undefined>(undefined);
+  const [presetExpensePurpose, setPresetExpensePurpose] = useState<string | undefined>(undefined);
 
   const [detailTx, setDetailTx] = useState<Transaction | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto | null>(null);
@@ -71,74 +70,161 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  const metrics = useMemo(() => {
-    let totalIncome = 0;
-    let totalExpense = 0;
-    let incomeCount = 0;
-    let expenseCount = 0;
+  const { periodOptions, periodMetrics } = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        initialBalance: number;
+        newIncome: number;
+        expense: number;
+        donorCount: number;
+      }
+    >();
 
     for (const tx of transactions) {
-      if (tx.type === 'pemasukan') {
-        totalIncome += tx.amount;
-        incomeCount += 1;
-      } else {
-        totalExpense += tx.amount;
-        expenseCount += 1;
-      }
-    }
-
-    return { totalIncome, totalExpense, incomeCount, expenseCount };
-  }, [transactions]);
-
-  const openAddModal = () => {
-    setEditingTx(null);
-    setPresetType(undefined);
-    setPresetCategory(undefined);
-    setPresetDescription(undefined);
-    setFormModalOpen(true);
-  };
-
-  const openProgramExpenseModal = (category: ExpenseCategory, programTitle: string) => {
-    setEditingTx(null);
-    setPresetType('pengeluaran');
-    setPresetCategory(category);
-    setPresetDescription(`Penyaluran dana program: ${programTitle}`);
-    setFormModalOpen(true);
-  };
-
-  const openEditModal = (tx: Transaction) => {
-    setEditingTx(tx);
-    setPresetType(undefined);
-    setPresetCategory(undefined);
-    setPresetDescription(undefined);
-    setFormModalOpen(true);
-  };
-
-  const handleSaveTransaction = (
-    data: Omit<Transaction, 'id' | 'referenceCode'>,
-    existingId?: string
-  ) => {
-    if (existingId) {
-      setTransactions((prev) =>
-        prev.map((item) => (item.id === existingId ? { ...item, ...data } : item))
-      );
-      setToastMessage('Catatan transaksi berhasil diperbarui.');
-    } else {
-      const nextNum = String(transactions.length + 1).padStart(3, '0');
-      const newTx: Transaction = {
-        ...data,
-        id: `tx-${Date.now()}`,
-        referenceCode: `BKS-ZC-${nextNum}`,
+      const key = tx.periodMonth ?? getMonthKey(tx.date);
+      const curr = map.get(key) ?? {
+        initialBalance: 0,
+        newIncome: 0,
+        expense: 0,
+        donorCount: 0,
       };
-      setTransactions((prev) => [newTx, ...prev]);
-      setToastMessage(
-        data.type === 'pemasukan'
-          ? 'Pemasukan donasi berhasil dicatat ke buku kas.'
-          : 'Pengeluaran penyaluran berhasil dicatat ke buku kas.'
-      );
+      if (tx.type === 'pemasukan') {
+        if (tx.category === 'Saldo Awal (Pra-Juli 2026)') {
+          curr.initialBalance += tx.amount;
+        } else {
+          curr.newIncome += tx.amount;
+          curr.donorCount += 1;
+        }
+      } else {
+        curr.expense += tx.amount;
+      }
+      map.set(key, curr);
     }
-    setFormModalOpen(false);
-    setEditingTx(null);
+
+    const sortedMonths = Array.from(map.keys()).sort();
+    const options: SheetOption[] = [
+      { key: 'all', label: 'Semua (Juli–Okt)' },
+      ...sortedMonths.map((m) => ({ key: m, label: formatShortMonthID(m) })),
+    ];
+
+    let runningBalance = 0;
+    const perMonthMetrics = new Map<
+      string,
+      {
+        openingBalance: number;
+        newDonations: number;
+        endingBalance: number;
+        donorCount: number;
+      }
+    >();
+
+    for (const m of sortedMonths) {
+      const entry = map.get(m)!;
+      const openingBalance = runningBalance + entry.initialBalance;
+      const endingBalance = openingBalance + entry.newIncome - entry.expense;
+
+      perMonthMetrics.set(m, {
+        openingBalance,
+        newDonations: entry.newIncome,
+        endingBalance,
+        donorCount: entry.donorCount,
+      });
+
+      runningBalance = endingBalance;
+    }
+
+    // Default ('all') shows the latest reconciled period (Oktober 2026):
+    // Sisa saldo sebelumnya Rp 1.323.800 + Pemasukan Oktober Rp 2.120.000 = Total s/d Oktober Rp 3.443.800
+    const latestMonthKey = sortedMonths[sortedMonths.length - 1];
+    const activeMetrics =
+      selectedPeriod !== 'all' && perMonthMetrics.has(selectedPeriod)
+        ? perMonthMetrics.get(selectedPeriod)!
+        : latestMonthKey && perMonthMetrics.has(latestMonthKey)
+          ? perMonthMetrics.get(latestMonthKey)!
+          : {
+              openingBalance: 0,
+              newDonations: 0,
+              endingBalance: 0,
+              donorCount: 0,
+            };
+
+    return { periodOptions: options, periodMetrics: activeMetrics };
+  }, [transactions, selectedPeriod]);
+
+  const openInfaqModal = () => {
+    setInfaqModalOpen(true);
+  };
+
+  const openExpenseModal = (category?: ExpenseCategory, purpose?: string) => {
+    setPresetExpenseCategory(category);
+    setPresetExpensePurpose(purpose);
+    setExpenseModalOpen(true);
+  };
+
+  const handleSubmitInfaq = (payload: {
+    donorName: string;
+    amount: number;
+    attachmentUrl: string;
+    attachmentName: string;
+  }) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const activeMonth = selectedPeriod !== 'all' ? selectedPeriod : '2026-10';
+    const nextNum = String(transactions.length + 1).padStart(3, '0');
+
+    const newTx: Transaction = {
+      id: `infaq-${Date.now()}`,
+      referenceCode: `INF-ZC-${nextNum}`,
+      date: today,
+      periodMonth: activeMonth,
+      type: 'pemasukan',
+      category: 'Donatur Kemas Zona C (Transfer)',
+      description: `Infaq dari ${payload.donorName}`,
+      counterparty: payload.donorName,
+      amount: payload.amount,
+      paymentMethod: 'QRIS Yayasan',
+      pic: 'Otomatis · Infaq',
+      notes: `Bukti lampiran SS: ${payload.attachmentName}`,
+      attachmentUrl: payload.attachmentUrl,
+      attachmentName: payload.attachmentName,
+    };
+
+    setTransactions((prev) => [newTx, ...prev]);
+    setInfaqModalOpen(false);
+    setToastMessage(`Infaq dari ${payload.donorName} otomatis masuk ke Buku Kas & Saldo.`);
+  };
+
+  const handleSubmitExpense = (payload: {
+    amount: number;
+    purpose: string;
+    category: ExpenseCategory;
+    attachmentUrl: string;
+    attachmentName: string;
+  }) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const activeMonth = selectedPeriod !== 'all' ? selectedPeriod : '2026-10';
+    const nextNum = String(transactions.length + 1).padStart(3, '0');
+
+    const newTx: Transaction = {
+      id: `exp-${Date.now()}`,
+      referenceCode: `KLR-ZC-${nextNum}`,
+      date: today,
+      periodMonth: activeMonth,
+      type: 'pengeluaran',
+      category: payload.category,
+      description: payload.purpose,
+      counterparty: 'Penyaluran LKSA IZMI',
+      amount: payload.amount,
+      paymentMethod: 'Tunai Bendahara',
+      pic: 'Otomatis · Pengeluaran',
+      notes: `File lampiran dokumentasi: ${payload.attachmentName}`,
+      attachmentUrl: payload.attachmentUrl,
+      attachmentName: payload.attachmentName,
+    };
+
+    setTransactions((prev) => [newTx, ...prev]);
+    setExpenseModalOpen(false);
+    setToastMessage('Pengeluaran otomatis tercatat ke Buku Kas & mengurangi saldo.');
   };
 
   const handleDeleteTransaction = (id: string) => {
@@ -148,7 +234,8 @@ export default function App() {
 
   const handleResetData = () => {
     setTransactions(INITIAL_TRANSACTIONS);
-    setToastMessage('Data buku kas dikembalikan ke data contoh awal.');
+    setSelectedPeriod('all');
+    setToastMessage('Data buku kas dikembalikan sesuai laporan resmi s/d Oktober 2026.');
   };
 
   const handleExportCsv = (rows: Transaction[] = transactions) => {
@@ -159,27 +246,40 @@ export default function App() {
 
   return (
     <div className="min-vh-100 d-flex flex-column">
-      <Navbar onOpenAddModal={openAddModal} />
+      <Navbar
+        onOpenInfaqModal={openInfaqModal}
+        onOpenExpenseModal={() => openExpenseModal()}
+      />
 
       <main className="flex-grow-1">
         <HeroSection
-          onOpenAddModal={openAddModal}
+          onOpenInfaqModal={openInfaqModal}
+          onOpenExpenseModal={() => openExpenseModal()}
           onExportCsv={() => handleExportCsv(transactions)}
         />
 
         <KpiStrip
-          totalIncome={metrics.totalIncome}
-          totalExpense={metrics.totalExpense}
-          incomeCount={metrics.incomeCount}
-          expenseCount={metrics.expenseCount}
+          selectedPeriod={selectedPeriod}
+          onSelectPeriod={setSelectedPeriod}
+          periodOptions={periodOptions}
+          openingBalance={periodMetrics.openingBalance}
+          newDonations={periodMetrics.newDonations}
+          endingBalance={periodMetrics.endingBalance}
+          donorCount={periodMetrics.donorCount}
         />
 
-        <CashflowCharts transactions={transactions} />
+        <CashflowCharts
+          transactions={transactions}
+          selectedPeriod={selectedPeriod}
+          onSelectPeriod={setSelectedPeriod}
+        />
 
         <TransactionTable
           transactions={transactions}
-          onAddNew={openAddModal}
-          onEdit={openEditModal}
+          selectedPeriod={selectedPeriod}
+          onSelectPeriod={setSelectedPeriod}
+          onOpenInfaqModal={openInfaqModal}
+          onOpenExpenseModal={() => openExpenseModal()}
           onDelete={handleDeleteTransaction}
           onViewDetail={setDetailTx}
           onExportFilteredCsv={(filtered) => handleExportCsv(filtered)}
@@ -190,7 +290,9 @@ export default function App() {
           programs={CHARITY_PROGRAMS}
           photos={GALLERY_PHOTOS}
           transactions={transactions}
-          onDonateForProgram={openProgramExpenseModal}
+          onDonateForProgram={(category, programTitle) =>
+            openExpenseModal(category, `Penyaluran program: ${programTitle}`)
+          }
           onSelectPhoto={setSelectedPhoto}
         />
       </main>
@@ -201,23 +303,23 @@ export default function App() {
       />
 
       {/* Modals */}
-      <TransactionFormModal
-        isOpen={formModalOpen}
-        editingTransaction={editingTx}
-        presetType={presetType}
-        presetCategory={presetCategory}
-        presetDescription={presetDescription}
-        onClose={() => {
-          setFormModalOpen(false);
-          setEditingTx(null);
-        }}
-        onSave={handleSaveTransaction}
+      <InfaqModal
+        isOpen={infaqModalOpen}
+        onClose={() => setInfaqModalOpen(false)}
+        onSubmitInfaq={handleSubmitInfaq}
+      />
+
+      <ExpenseModal
+        isOpen={expenseModalOpen}
+        presetCategory={presetExpenseCategory}
+        presetPurpose={presetExpensePurpose}
+        onClose={() => setExpenseModalOpen(false)}
+        onSubmitExpense={handleSubmitExpense}
       />
 
       <TransactionDetailModal
         transaction={detailTx}
         onClose={() => setDetailTx(null)}
-        onEdit={openEditModal}
       />
 
       <PhotoLightboxModal

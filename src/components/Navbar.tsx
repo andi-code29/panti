@@ -1,10 +1,11 @@
 import { useState } from 'react';
 
 interface NavbarProps {
-  onOpenAddModal: () => void;
+  onOpenInfaqModal: () => void;
+  onOpenExpenseModal: () => void;
 }
 
-export function Navbar({ onOpenAddModal }: NavbarProps) {
+export function Navbar({ onOpenInfaqModal, onOpenExpenseModal }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navItems = [
@@ -17,7 +18,7 @@ export function Navbar({ onOpenAddModal }: NavbarProps) {
   return (
     <header className="site-header no-print">
       <div className="container-xl py-3">
-        <div className="d-flex align-items-center justify-content-between gap-4">
+        <div className="d-flex align-items-center justify-content-between gap-3">
           {/* Zone 1: Single-line Wordmark */}
           <a
             href="#top"
@@ -43,15 +44,24 @@ export function Navbar({ onOpenAddModal }: NavbarProps) {
             ))}
           </nav>
 
-          {/* Zone 3: 1 Primary CTA + Mobile Toggle */}
+          {/* Zone 3: Menu Infaq & Menu Pengeluaran + Mobile Toggle */}
           <div className="d-flex align-items-center gap-2 flex-shrink-0">
             <button
               type="button"
-              onClick={onOpenAddModal}
-              className="btn btn-brand text-nowrap flex-shrink-0 d-inline-flex align-items-center gap-2"
+              onClick={onOpenInfaqModal}
+              className="btn btn-brand btn-sm px-3 py-2 text-nowrap flex-shrink-0 d-inline-flex align-items-center gap-2"
             >
-              <i className="bi bi-plus-lg" aria-hidden="true" />
-              <span>Catat Transaksi</span>
+              <i className="bi bi-heart-fill" aria-hidden="true" />
+              <span>Infaq</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenExpenseModal}
+              className="btn btn-brand-outline btn-sm px-3 py-2 text-nowrap flex-shrink-0 d-none d-sm-inline-flex align-items-center gap-2"
+            >
+              <i className="bi bi-receipt" aria-hidden="true" />
+              <span>Pengeluaran</span>
             </button>
 
             <button
@@ -73,7 +83,7 @@ export function Navbar({ onOpenAddModal }: NavbarProps) {
         {mobileMenuOpen && (
           <nav
             aria-label="Navigasi seluler"
-            className="d-lg-none pt-3 mt-3 border-top d-flex flex-wrap gap-3"
+            className="d-lg-none pt-3 mt-3 border-top d-flex flex-wrap align-items-center gap-3"
           >
             {navItems.map((item) => (
               <a
@@ -85,6 +95,17 @@ export function Navbar({ onOpenAddModal }: NavbarProps) {
                 {item.label}
               </a>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenExpenseModal();
+              }}
+              className="btn btn-brand-outline btn-sm d-inline-flex align-items-center gap-1"
+            >
+              <i className="bi bi-receipt" aria-hidden="true" />
+              <span>Pengeluaran</span>
+            </button>
           </nav>
         )}
       </div>

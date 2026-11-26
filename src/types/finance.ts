@@ -1,18 +1,15 @@
 export type TransactionType = 'pemasukan' | 'pengeluaran';
 
 export type IncomeCategory =
-  | 'Donasi Tunai & Transfer'
-  | 'Zakat, Infaq & Sedekah'
-  | 'Donatur Tetap Bulanan'
-  | 'Bantuan Lembaga & CSR'
-  | 'Wakaf & Hibah Khusus';
+  | 'Donatur Kemas Zona C (Transfer)'
+  | 'Donasi Tunai (Cash) & Eksternal'
+  | 'Saldo Awal (Pra-Juli 2026)';
 
 export type ExpenseCategory =
-  | 'Sembako & Konsumsi Anak'
-  | 'Pendidikan & Beasiswa'
-  | 'Kesehatan & Nutrisi'
-  | 'Baksos Masyarakat'
-  | 'Operasional & Utilitas Panti';
+  | 'Sembako & Bahan Pangan'
+  | 'Susu, Snack & Konsumsi'
+  | 'Santunan, Baju & Kegiatan Panti'
+  | 'Perlengkapan Bayi, Mandi & Kebersihan';
 
 export type TransactionCategory = IncomeCategory | ExpenseCategory;
 
@@ -35,6 +32,8 @@ export interface Transaction {
   paymentMethod: PaymentMethod;
   pic: string; // Penanggung Jawab
   notes?: string;
+  attachmentUrl?: string; // Bukti lampiran SS Infaq atau file dokumentasi Pengeluaran
+  attachmentName?: string;
 }
 
 export interface CharityProgram {

@@ -1,80 +1,39 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
+import { EXPENSE_CATEGORIES } from '../data/initialData';
 import {
-  EXPENSE_CATEGORIES,
-  INCOME_CATEGORIES,
-  PAYMENT_METHODS,
-} from '../data/initialData';
-import {
+  ExpenseCategory,
   GalleryPhoto,
-  PaymentMethod,
   Transaction,
-  TransactionCategory,
-  TransactionType,
 } from '../types/finance';
 import { formatDateID, formatRupiah } from '../utils/formatters';
 import { ResilientImage } from './ResilientImage';
 
-interface TransactionFormModalProps {
+interface InfaqModalProps {
   isOpen: boolean;
-  editingTransaction: Transaction | null;
-  presetType?: TransactionType;
-  presetCategory?: TransactionCategory;
-  presetDescription?: string;
   onClose: () => void;
-  onSave: (data: Omit<Transaction, 'id' | 'referenceCode'>, existingId?: string) => void;
+  onSubmitInfaq: (payload: {
+    donorName: string;
+    amount: number;
+    attachmentUrl: string;
+    attachmentName: string;
+  }) => void;
 }
 
-export function TransactionFormModal({
-  isOpen,
-  editingTransaction,
-  presetType,
-  presetCategory,
-  presetDescription,
-  onClose,
-  onSave,
-}: TransactionFormModalProps) {
-  const [type, setType] = useState<TransactionType>('pemasukan');
-  const [date, setDate] = useState('2026-11-24');
-  const [category, setCategory] = useState<TransactionCategory>(INCOME_CATEGORIES[0]);
-  const [description, setDescription] = useState('');
-  const [counterparty, setCounterparty] = useState('');
+export function InfaqModal({ isOpen, onClose, onSubmitInfaq }: InfaqModalProps) {
+  const [donorName, setDonorName] = useState('');
   const [amountInput, setAmountInput] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(PAYMENT_METHODS[0]);
-  const [pic, setPic] = useState('Siti Rahmawati');
-  const [notes, setNotes] = useState('');
+  const [attachmentUrl, setAttachmentUrl] = useState('');
+  const [attachmentName, setAttachmentName] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
-    setErrorMsg('');
-
-    if (editingTransaction) {
-      setType(editingTransaction.type);
-      setDate(editingTransaction.date);
-      setCategory(editingTransaction.category);
-      setDescription(editingTransaction.description);
-      setCounterparty(editingTransaction.counterparty);
-      setAmountInput(String(editingTransaction.amount));
-      setPaymentMethod(editingTransaction.paymentMethod);
-      setPic(editingTransaction.pic);
-      setNotes(editingTransaction.notes ?? '');
-      return;
-    }
-
-    const nextType = presetType ?? 'pemasukan';
-    setType(nextType);
-    setDate('2026-11-24');
-    setCategory(
-      presetCategory ??
-        (nextType === 'pemasukan' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0])
-    );
-    setDescription(presetDescription ?? '');
-    setCounterparty('');
+    setDonorName('');
     setAmountInput('');
-    setPaymentMethod(PAYMENT_METHODS[0]);
-    setPic(nextType === 'pemasukan' ? 'Bendahara Kemas Zona C' : 'Tim Kemas Zona C');
-    setNotes('');
-  }, [isOpen, editingTransaction, presetType, presetCategory, presetDescription]);
+    setAttachmentUrl('');
+    setAttachmentName('');
+    setErrorMsg('');
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -87,55 +46,47 @@ export function TransactionFormModal({
 
   if (!isOpen) return null;
 
-  const currentCategories =
-    type === 'pemasukan' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-
-  const handleTypeChange = (nextType: TransactionType) => {
-    setType(nextType);
-    setCategory(
-      nextType === 'pemasukan' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]
-    );
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setErrorMsg('Ukuran file bukti lampiran SS maksimal 4 MB.');
+      return;
+    }
+    setErrorMsg('');
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAttachmentUrl(reader.result);
+        setAttachmentName(file.name);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const numericAmount = Number(amountInput.replace(/[^0-9]/g, ''));
 
-    if (!description.trim()) {
-      setErrorMsg('Uraian transaksi wajib diisi.');
-      return;
-    }
-    if (!counterparty.trim()) {
-      setErrorMsg(
-        type === 'pemasukan'
-          ? 'Nama donatur atau sumber dana wajib diisi.'
-          : 'Nama penerima atau vendor wajib diisi.'
-      );
+    if (!donorName.trim()) {
+      setErrorMsg('Nama pengirim infaq wajib diisi.');
       return;
     }
     if (!numericAmount || numericAmount <= 0) {
-      setErrorMsg('Nominal transaksi harus lebih besar dari Rp 0.');
+      setErrorMsg('Besaran nominal infaq harus lebih dari Rp 0.');
       return;
     }
-    if (!pic.trim()) {
-      setErrorMsg('Nama penanggung jawab wajib diisi.');
+    if (!attachmentUrl) {
+      setErrorMsg('Bukti lampiran SS (screenshot transfer/QRIS) wajib dilampirkan.');
       return;
     }
 
-    onSave(
-      {
-        date,
-        type,
-        category,
-        description: description.trim(),
-        counterparty: counterparty.trim(),
-        amount: numericAmount,
-        paymentMethod,
-        pic: pic.trim(),
-        notes: notes.trim() || undefined,
-      },
-      editingTransaction?.id
-    );
+    onSubmitInfaq({
+      donorName: donorName.trim(),
+      amount: numericAmount,
+      attachmentUrl,
+      attachmentName,
+    });
   };
 
   return (
@@ -146,23 +97,248 @@ export function TransactionFormModal({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="txModalTitle"
+        aria-labelledby="infaqModalTitle"
       >
-        <div className="modal-dialog modal-dialog-centered modal-lg">
+        <div className="modal-dialog modal-dialog-centered">
           <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '14px' }}>
             <div className="modal-header border-bottom px-4 py-3">
               <div>
-                <h2 id="txModalTitle" className="modal-title font-display fs-5 fw-semibold">
-                  {editingTransaction ? 'Ubah Catatan Transaksi' : 'Catat Pemasukan / Pengeluaran Baru'}
+                <h2 id="infaqModalTitle" className="modal-title font-display fs-5 fw-semibold">
+                  Infaq
                 </h2>
                 <p className="mb-0 text-muted" style={{ fontSize: '0.8rem' }}>
-                  Pastikan nominal dan kategori sesuai dengan bukti kuitansi atau mutasi bank yayasan.
+                  Otomatis masuk ke Buku Kas Pemasukan dan menambah Total Saldo.
+                </p>
+              </div>
+              <button type="button" className="btn-close" aria-label="Tutup menu infaq" onClick={onClose} />
+            </div>
+
+            <form onSubmit={handleSubmit}>
+              <div className="modal-body p-4">
+                {errorMsg && (
+                  <div className="alert alert-danger py-2 px-3 small mb-3" role="alert">
+                    <i className="bi bi-exclamation-circle me-2" aria-hidden="true" />
+                    {errorMsg}
+                  </div>
+                )}
+
+                <div className="mb-3">
+                  <label htmlFor="infaq-name" className="form-label fw-semibold small">
+                    Nama Donatur / Pengirim Infaq
+                  </label>
+                  <input
+                    id="infaq-name"
+                    type="text"
+                    className="form-control"
+                    placeholder="Contoh: Hamba Allah / Andi / Karyawan Zona C"
+                    value={donorName}
+                    onChange={(e) => setDonorName(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label htmlFor="infaq-amount" className="form-label fw-semibold small">
+                    Besaran Nominal (Rupiah)
+                  </label>
+                  <div className="input-group">
+                    <span className="input-group-text font-mono-tabular">Rp</span>
+                    <input
+                      id="infaq-amount"
+                      type="number"
+                      min={1000}
+                      step={500}
+                      className="form-control font-mono-tabular"
+                      placeholder="50000"
+                      value={amountInput}
+                      onChange={(e) => setAmountInput(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="mb-1">
+                  <label htmlFor="infaq-ss" className="form-label fw-semibold small">
+                    Bukti Lampiran SS (Screenshot Transfer / QRIS)
+                  </label>
+                  <input
+                    id="infaq-ss"
+                    type="file"
+                    accept="image/*"
+                    className="form-control"
+                    onChange={handleFileChange}
+                    required={!attachmentUrl}
+                  />
+                  <div className="form-text" style={{ fontSize: '0.75rem' }}>
+                    Unggah gambar screenshot bukti transfer (JPG/PNG/WebP, maks. 4 MB).
+                  </div>
+                </div>
+
+                {attachmentUrl && (
+                  <div className="mt-3 p-2 border rounded-3 bg-light">
+                    <div className="d-flex align-items-center justify-content-between mb-2 px-1">
+                      <span className="small fw-medium text-truncate" style={{ maxWidth: '280px' }}>
+                        <i className="bi bi-image me-1 text-success" aria-hidden="true" />
+                        {attachmentName}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-link btn-sm p-0 text-danger text-decoration-none"
+                        onClick={() => {
+                          setAttachmentUrl('');
+                          setAttachmentName('');
+                        }}
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                    <img
+                      src={attachmentUrl}
+                      alt="Pratinjau bukti lampiran screenshot infaq"
+                      className="w-100 rounded-2 object-fit-contain"
+                      style={{ maxHeight: '190px', backgroundColor: '#fff' }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-footer border-top px-4 py-3">
+                <button type="button" className="btn btn-brand-outline" onClick={onClose}>
+                  Batal
+                </button>
+                <button type="submit" className="btn btn-brand">
+                  <i className="bi bi-check2-circle me-1" aria-hidden="true" />
+                  Kirim &amp; Catat Otomatis
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+interface ExpenseModalProps {
+  isOpen: boolean;
+  presetCategory?: ExpenseCategory;
+  presetPurpose?: string;
+  onClose: () => void;
+  onSubmitExpense: (payload: {
+    amount: number;
+    purpose: string;
+    category: ExpenseCategory;
+    attachmentUrl: string;
+    attachmentName: string;
+  }) => void;
+}
+
+export function ExpenseModal({
+  isOpen,
+  presetCategory,
+  presetPurpose,
+  onClose,
+  onSubmitExpense,
+}: ExpenseModalProps) {
+  const [amountInput, setAmountInput] = useState('');
+  const [purpose, setPurpose] = useState('');
+  const [category, setCategory] = useState<ExpenseCategory>(EXPENSE_CATEGORIES[0]);
+  const [attachmentUrl, setAttachmentUrl] = useState('');
+  const [attachmentName, setAttachmentName] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setAmountInput('');
+    setPurpose(presetPurpose ?? '');
+    setCategory(presetCategory ?? EXPENSE_CATEGORIES[0]);
+    setAttachmentUrl('');
+    setAttachmentName('');
+    setErrorMsg('');
+  }, [isOpen, presetCategory, presetPurpose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setErrorMsg('Ukuran file lampiran dokumentasi maksimal 4 MB.');
+      return;
+    }
+    setErrorMsg('');
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAttachmentUrl(reader.result);
+        setAttachmentName(file.name);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const numericAmount = Number(amountInput.replace(/[^0-9]/g, ''));
+
+    if (!numericAmount || numericAmount <= 0) {
+      setErrorMsg('Nominal pengeluaran harus lebih dari Rp 0.');
+      return;
+    }
+    if (!purpose.trim()) {
+      setErrorMsg('Keterangan "Untuk apa" wajib diisi.');
+      return;
+    }
+    if (!attachmentUrl) {
+      setErrorMsg('File lampiran dokumentasi wajib dilampirkan.');
+      return;
+    }
+
+    onSubmitExpense({
+      amount: numericAmount,
+      purpose: purpose.trim(),
+      category,
+      attachmentUrl,
+      attachmentName,
+    });
+  };
+
+  const isImageAttachment = attachmentUrl.startsWith('data:image/');
+
+  return (
+    <>
+      <div className="modal-backdrop fade show" onClick={onClose} />
+      <div
+        className="modal fade show d-block"
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="expenseModalTitle"
+      >
+        <div className="modal-dialog modal-dialog-centered">
+          <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '14px' }}>
+            <div className="modal-header border-bottom px-4 py-3">
+              <div>
+                <h2 id="expenseModalTitle" className="modal-title font-display fs-5 fw-semibold">
+                  Pengeluaran
+                </h2>
+                <p className="mb-0 text-muted" style={{ fontSize: '0.8rem' }}>
+                  Otomatis keluar di Buku Kas Pengeluaran dan memperbarui sisa saldo.
                 </p>
               </div>
               <button
                 type="button"
                 className="btn-close"
-                aria-label="Tutup modal"
+                aria-label="Tutup menu pengeluaran"
                 onClick={onClose}
               />
             </div>
@@ -177,166 +353,108 @@ export function TransactionFormModal({
                 )}
 
                 <div className="mb-3">
-                  <label className="form-label fw-semibold small">Jenis Arus Kas</label>
-                  <div className="segmented-control w-100">
-                    <button
-                      type="button"
-                      onClick={() => handleTypeChange('pemasukan')}
-                      className={`segmented-btn flex-grow-1 text-center ${
-                        type === 'pemasukan' ? 'active' : ''
-                      }`}
-                    >
-                      <i className="bi bi-arrow-down-left me-1" aria-hidden="true" />
-                      Pemasukan (Donasi / Infaq)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleTypeChange('pengeluaran')}
-                      className={`segmented-btn flex-grow-1 text-center ${
-                        type === 'pengeluaran' ? 'active' : ''
-                      }`}
-                    >
-                      <i className="bi bi-arrow-up-right me-1" aria-hidden="true" />
-                      Pengeluaran (Baksos / Operasional)
-                    </button>
+                  <label htmlFor="exp-amount" className="form-label fw-semibold small">
+                    Nominal Pengeluaran (Rupiah)
+                  </label>
+                  <div className="input-group">
+                    <span className="input-group-text font-mono-tabular">Rp</span>
+                    <input
+                      id="exp-amount"
+                      type="number"
+                      min={1000}
+                      step={500}
+                      className="form-control font-mono-tabular"
+                      placeholder="150000"
+                      value={amountInput}
+                      onChange={(e) => setAmountInput(e.target.value)}
+                      required
+                    />
                   </div>
                 </div>
 
-                <div className="row g-3">
-                  <div className="col-12 col-md-4">
-                    <label htmlFor="tx-date" className="form-label fw-semibold small">
-                      Tanggal Transaksi
-                    </label>
-                    <input
-                      id="tx-date"
-                      type="date"
-                      className="form-control"
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      required
-                    />
-                  </div>
+                <div className="mb-3">
+                  <label htmlFor="exp-purpose" className="form-label fw-semibold small">
+                    Untuk Apa (Keperluan Penyaluran)
+                  </label>
+                  <textarea
+                    id="exp-purpose"
+                    rows={2}
+                    className="form-control"
+                    placeholder="Contoh: Beli 3 karung beras & telur untuk LKSA IZMI"
+                    value={purpose}
+                    onChange={(e) => setPurpose(e.target.value)}
+                    required
+                  />
+                </div>
 
-                  <div className="col-12 col-md-8">
-                    <label htmlFor="tx-category" className="form-label fw-semibold small">
-                      Pos Kategori
-                    </label>
-                    <select
-                      id="tx-category"
-                      className="form-select"
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value as TransactionCategory)}
-                    >
-                      {currentCategories.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div className="mb-3">
+                  <label htmlFor="exp-category" className="form-label fw-semibold small">
+                    Kelompok Kebutuhan
+                  </label>
+                  <select
+                    id="exp-category"
+                    className="form-select"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
+                  >
+                    {EXPENSE_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                  <div className="col-12">
-                    <label htmlFor="tx-desc" className="form-label fw-semibold small">
-                      Uraian Transaksi
-                    </label>
-                    <input
-                      id="tx-desc"
-                      type="text"
-                      className="form-control"
-                      placeholder={
-                        type === 'pemasukan'
-                          ? 'Contoh: Donasi paket sembako bulanan dari Majelis Taklim'
-                          : 'Contoh: Pembelian 100 paket sembako dan alat tulis anak panti'
-                      }
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      required
-                    />
+                <div className="mb-1">
+                  <label htmlFor="exp-file" className="form-label fw-semibold small">
+                    File Lampiran Dokumentasi (Foto / Nota / PDF)
+                  </label>
+                  <input
+                    id="exp-file"
+                    type="file"
+                    accept="image/*,.pdf"
+                    className="form-control"
+                    onChange={handleFileChange}
+                    required={!attachmentUrl}
+                  />
+                  <div className="form-text" style={{ fontSize: '0.75rem' }}>
+                    Unggah foto penyerahan, struk belanja, atau file PDF dokumentasi (maks. 4 MB).
                   </div>
+                </div>
 
-                  <div className="col-12 col-md-6">
-                    <label htmlFor="tx-counterparty" className="form-label fw-semibold small">
-                      {type === 'pemasukan' ? 'Nama Donatur / Lembaga' : 'Penerima Manfaat / Vendor'}
-                    </label>
-                    <input
-                      id="tx-counterparty"
-                      type="text"
-                      className="form-control"
-                      placeholder={
-                        type === 'pemasukan' ? 'Contoh: Hamba Allah / PT Maju' : 'Contoh: Koperasi Pangan / Klinik'
-                      }
-                      value={counterparty}
-                      onChange={(e) => setCounterparty(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="col-12 col-md-6">
-                    <label htmlFor="tx-amount" className="form-label fw-semibold small">
-                      Nominal (Rupiah)
-                    </label>
-                    <div className="input-group">
-                      <span className="input-group-text font-mono-tabular">Rp</span>
-                      <input
-                        id="tx-amount"
-                        type="number"
-                        min={1000}
-                        step={500}
-                        className="form-control font-mono-tabular"
-                        placeholder="1500000"
-                        value={amountInput}
-                        onChange={(e) => setAmountInput(e.target.value)}
-                        required
-                      />
+                {attachmentUrl && (
+                  <div className="mt-3 p-2 border rounded-3 bg-light">
+                    <div className="d-flex align-items-center justify-content-between mb-2 px-1">
+                      <span className="small fw-medium text-truncate" style={{ maxWidth: '280px' }}>
+                        <i className="bi bi-paperclip me-1 text-primary" aria-hidden="true" />
+                        {attachmentName}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-link btn-sm p-0 text-danger text-decoration-none"
+                        onClick={() => {
+                          setAttachmentUrl('');
+                          setAttachmentName('');
+                        }}
+                      >
+                        Hapus
+                      </button>
                     </div>
+                    {isImageAttachment ? (
+                      <img
+                        src={attachmentUrl}
+                        alt="Pratinjau lampiran dokumentasi pengeluaran"
+                        className="w-100 rounded-2 object-fit-contain"
+                        style={{ maxHeight: '190px', backgroundColor: '#fff' }}
+                      />
+                    ) : (
+                      <div className="px-2 py-2 bg-white rounded border small text-muted">
+                        <i className="bi bi-file-earmark-pdf text-danger me-2" aria-hidden="true" />
+                        File dokumen siap dilampirkan: {attachmentName}
+                      </div>
+                    )}
                   </div>
-
-                  <div className="col-12 col-md-6">
-                    <label htmlFor="tx-method" className="form-label fw-semibold small">
-                      Metode Pembayaran
-                    </label>
-                    <select
-                      id="tx-method"
-                      className="form-select"
-                      value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    >
-                      {PAYMENT_METHODS.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="col-12 col-md-6">
-                    <label htmlFor="tx-pic" className="form-label fw-semibold small">
-                      Penanggung Jawab (PIC)
-                    </label>
-                    <input
-                      id="tx-pic"
-                      type="text"
-                      className="form-control"
-                      value={pic}
-                      onChange={(e) => setPic(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="col-12">
-                    <label htmlFor="tx-notes" className="form-label fw-semibold small">
-                      Catatan Tambahan (Opsional)
-                    </label>
-                    <textarea
-                      id="tx-notes"
-                      rows={2}
-                      className="form-control"
-                      placeholder="Nomor berita acara, rincian barang, atau keterangan audit..."
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                    />
-                  </div>
-                </div>
+                )}
               </div>
 
               <div className="modal-footer border-top px-4 py-3">
@@ -344,7 +462,8 @@ export function TransactionFormModal({
                   Batal
                 </button>
                 <button type="submit" className="btn btn-brand">
-                  {editingTransaction ? 'Simpan Perubahan' : 'Simpan ke Buku Kas'}
+                  <i className="bi bi-check2-circle me-1" aria-hidden="true" />
+                  Simpan &amp; Catat Otomatis
                 </button>
               </div>
             </form>
@@ -358,13 +477,11 @@ export function TransactionFormModal({
 interface TransactionDetailModalProps {
   transaction: Transaction | null;
   onClose: () => void;
-  onEdit: (tx: Transaction) => void;
 }
 
 export function TransactionDetailModal({
   transaction,
   onClose,
-  onEdit,
 }: TransactionDetailModalProps) {
   useEffect(() => {
     if (!transaction) return;
@@ -378,6 +495,7 @@ export function TransactionDetailModal({
   if (!transaction) return null;
 
   const isIncome = transaction.type === 'pemasukan';
+  const isImageAttachment = transaction.attachmentUrl?.startsWith('data:image/');
 
   return (
     <>
@@ -428,7 +546,7 @@ export function TransactionDetailModal({
                 <dd className="col-7 mb-1">{transaction.category}</dd>
 
                 <dt className="col-5 text-muted fw-medium">
-                  {isIncome ? 'Donatur / Sumber' : 'Penerima / Vendor'}
+                  {isIncome ? 'Nama Donatur' : 'Penerima / Vendor'}
                 </dt>
                 <dd className="col-7 fw-medium mb-1">{transaction.counterparty}</dd>
 
@@ -443,27 +561,42 @@ export function TransactionDetailModal({
 
                 {transaction.notes && (
                   <>
-                    <dt className="col-5 text-muted fw-medium">Catatan Audit</dt>
+                    <dt className="col-5 text-muted fw-medium">Keterangan</dt>
                     <dd className="col-7 text-muted mb-0">{transaction.notes}</dd>
                   </>
                 )}
               </dl>
+
+              {transaction.attachmentUrl && (
+                <div className="mt-4 pt-3 border-top">
+                  <div className="small fw-semibold mb-2">
+                    <i className="bi bi-paperclip me-1" aria-hidden="true" />
+                    {isIncome ? 'Bukti Lampiran SS Infaq' : 'File Lampiran Dokumentasi'}
+                  </div>
+                  {isImageAttachment ? (
+                    <img
+                      src={transaction.attachmentUrl}
+                      alt={transaction.attachmentName || 'Bukti lampiran transaksi'}
+                      className="w-100 rounded-3 border object-fit-contain bg-light"
+                      style={{ maxHeight: '240px' }}
+                    />
+                  ) : (
+                    <a
+                      href={transaction.attachmentUrl}
+                      download={transaction.attachmentName || 'lampiran-dokumentasi.pdf'}
+                      className="btn btn-brand-outline btn-sm d-inline-flex align-items-center gap-2"
+                    >
+                      <i className="bi bi-file-earmark-arrow-down" aria-hidden="true" />
+                      <span>Unduh {transaction.attachmentName || 'Lampiran'}</span>
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="modal-footer border-top px-4 py-3">
-              <button type="button" className="btn btn-brand-outline" onClick={onClose}>
+              <button type="button" className="btn btn-brand" onClick={onClose}>
                 Tutup
-              </button>
-              <button
-                type="button"
-                className="btn btn-brand"
-                onClick={() => {
-                  onClose();
-                  onEdit(transaction);
-                }}
-              >
-                <i className="bi bi-pencil me-1" aria-hidden="true" />
-                Ubah Data
               </button>
             </div>
           </div>

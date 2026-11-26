@@ -2,11 +2,16 @@ import { ORGANIZATION_INFO } from '../data/initialData';
 import { ResilientImage } from './ResilientImage';
 
 interface HeroSectionProps {
-  onOpenAddModal: () => void;
+  onOpenInfaqModal: () => void;
+  onOpenExpenseModal: () => void;
   onExportCsv: () => void;
 }
 
-export function HeroSection({ onOpenAddModal, onExportCsv }: HeroSectionProps) {
+export function HeroSection({
+  onOpenInfaqModal,
+  onOpenExpenseModal,
+  onExportCsv,
+}: HeroSectionProps) {
   return (
     <section id="top" className="py-4 py-lg-5">
       <div className="container-xl">
@@ -65,8 +70,9 @@ export function HeroSection({ onOpenAddModal, onExportCsv }: HeroSectionProps) {
                     maxWidth: '58ch',
                   }}
                 >
-                  Seluruh nominal pemasukan donatur dan rincian transaksi pengeluaran pada dashboard
-                  ini disinkronkan langsung dari file resmi <strong>LAP KEUANGAN PANTI ASUHAN 2026.xlsx</strong>.
+                  Setiap transaksi lewat tombol <strong>Infaq</strong> dan{' '}
+                  <strong>Pengeluaran</strong> tercatat otomatis ke Buku Kas serta disinkronkan
+                  dengan file resmi <strong>LAP KEUANGAN PANTI ASUHAN 2026.xlsx</strong>.
                 </p>
               </div>
 
@@ -74,11 +80,19 @@ export function HeroSection({ onOpenAddModal, onExportCsv }: HeroSectionProps) {
                 <div className="d-flex flex-wrap align-items-center gap-2 gap-sm-3 mb-4">
                   <button
                     type="button"
-                    onClick={onOpenAddModal}
+                    onClick={onOpenInfaqModal}
                     className="btn btn-brand d-inline-flex align-items-center gap-2 text-nowrap"
                   >
-                    <i className="bi bi-journal-plus" aria-hidden="true" />
-                    <span>Input Transaksi</span>
+                    <i className="bi bi-heart-fill" aria-hidden="true" />
+                    <span>Infaq</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onOpenExpenseModal}
+                    className="btn btn-brand-outline d-inline-flex align-items-center gap-2 text-nowrap"
+                  >
+                    <i className="bi bi-receipt" aria-hidden="true" />
+                    <span>Pengeluaran</span>
                   </button>
                   <a
                     href={ORGANIZATION_INFO.financialReportUrl}
@@ -87,7 +101,7 @@ export function HeroSection({ onOpenAddModal, onExportCsv }: HeroSectionProps) {
                     className="btn btn-brand-outline d-inline-flex align-items-center gap-2 text-nowrap"
                   >
                     <i className="bi bi-file-earmark-excel" aria-hidden="true" />
-                    <span>Buka Excel OneDrive</span>
+                    <span>Excel OneDrive</span>
                   </a>
                   <button
                     type="button"
@@ -105,7 +119,7 @@ export function HeroSection({ onOpenAddModal, onExportCsv }: HeroSectionProps) {
                 >
                   <span>Kota Bumi, Tangerang, Banten</span>
                   <span aria-hidden="true">·</span>
-                  <span>Periode Juli–November 2026</span>
+                  <span>Periode Juli–Oktober 2026</span>
                   <span aria-hidden="true">·</span>
                   <a
                     href={ORGANIZATION_INFO.sourceSiteUrl}
