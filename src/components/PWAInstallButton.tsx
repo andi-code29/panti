@@ -9,9 +9,19 @@ interface PWAInstallButtonProps {
 
 export function PWAInstallButton({
   variant = 'outline',
-  label = 'Install App',
+  label = 'Instal Aplikasi',
 }: PWAInstallButtonProps) {
-  const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall();
+  const {
+    isInstallable,
+    isInstalled,
+    isIOS,
+    isAndroid,
+    isEmbedded,
+    isOfflineReady,
+    isWarmingCache,
+    warmOfflineCache,
+    install,
+  } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
@@ -23,7 +33,7 @@ export function PWAInstallButton({
     return () => window.removeEventListener('keydown', handleEsc);
   }, [showGuide]);
 
-  // Sembunyikan tombol jika aplikasi sudah berjalan dalam mode standalone (terinstall)
+  // Sembunyikan tombol jika sudah berjalan sebagai aplikasi native standalone
   if (isInstalled) {
     return null;
   }
@@ -31,10 +41,7 @@ export function PWAInstallButton({
   const handleClick = async () => {
     if (isInstallable) {
       const accepted = await install();
-      if (!accepted) {
-        return;
-      }
-      return;
+      if (accepted) return;
     }
     setShowGuide(true);
   };
@@ -46,15 +53,17 @@ export function PWAInstallButton({
         ? 'btn btn-sm btn-outline-light d-inline-flex align-items-center gap-2 text-nowrap'
         : 'btn btn-brand-outline btn-sm d-inline-flex align-items-center gap-2 text-nowrap';
 
+  const currentUrl = typeof window !== 'undefined' ? window.location.href : '/';
+
   return (
     <>
       <button
         type="button"
         onClick={handleClick}
         className={buttonClass}
-        title="Pasang aplikasi Baksos Kemas Zona C di HP Android atau iOS"
+        title="Instal aplikasi native Baksos Kemas Zona C (tersedia offline)"
       >
-        <i className="bi bi-phone" aria-hidden="true" />
+        <i className="bi bi-download" aria-hidden="true" />
         <span>{label}</span>
       </button>
 
@@ -72,9 +81,9 @@ export function PWAInstallButton({
               <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '14px' }}>
                 <div className="modal-header border-bottom px-4 py-3">
                   <div>
-                    <div className="small text-muted">Aplikasi Layar Utama (PWA)</div>
+                    <div className="small text-muted">Aplikasi Native · Tersedia Offline</div>
                     <h2 id="pwaGuideTitle" className="modal-title font-display fs-5 fw-semibold">
-                      Pasang di Android &amp; iPhone / iPad
+                      Instal Aplikasi Baksos Kemas Zona C
                     </h2>
                   </div>
                   <button
@@ -86,26 +95,90 @@ export function PWAInstallButton({
                 </div>
 
                 <div className="modal-body p-4">
-                  <p className="small mb-3" style={{ color: 'var(--ink-secondary)' }}>
-                    Pasang website <strong>Baksos Kemas Zona C</strong> langsung ke layar utama HP
-                    agar bisa dibuka cepat layaknya aplikasi dan tetap terbaca saat koneksi lemah.
-                  </p>
+                  {/* Status Kesiapan Offline */}
+                  <div className="editorial-card-subtle p-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                      <div className="fw-semibold small" style={{ color: 'var(--emerald-brand)' }}>
+                        <i
+                          className={`bi ${isOfflineReady ? 'bi-check-circle-fill' : 'bi-cloud-arrow-down'} me-2`}
+                          aria-hidden="true"
+                        />
+                        {isOfflineReady
+                          ? 'Data & Foto Siap Mode Offline'
+                          : 'Siapkan Penyimpanan Offline'}
+                      </div>
+                      <div className="text-muted" style={{ fontSize: '0.78rem' }}>
+                        Seluruh buku kas, foto dokumentasi, Infaq &amp; Pengeluaran tetap berjalan
+                        tanpa internet.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-brand-outline btn-sm text-nowrap"
+                      onClick={warmOfflineCache}
+                      disabled={isWarmingCache}
+                    >
+                      {isWarmingCache ? 'Menyimpan...' : isOfflineReady ? 'Perbarui Offline' : 'Simpan Offline'}
+                    </button>
+                  </div>
+
+                  {isEmbedded && (
+                    <div className="alert alert-warning py-2 px-3 small mb-3">
+                      <div className="fw-semibold mb-1">
+                        Buka di Browser Penuh untuk Instalasi Native
+                      </div>
+                      <div className="mb-2">
+                        Mode pratinjau memblokir jendela instalasi aplikasi perangkat. Buka halaman
+                        penuh di Chrome/Edge (Android/PC) atau Safari (iOS) untuk menginstal
+                        langsung.
+                      </div>
+                      <a
+                        href={currentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-brand btn-sm d-inline-flex align-items-center gap-2"
+                      >
+                        <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
+                        <span>Buka di Tab Browser Penuh</span>
+                      </a>
+                    </div>
+                  )}
+
+                  {isInstallable && (
+                    <div className="mb-3">
+                      <button
+                        type="button"
+                        onClick={install}
+                        className="btn btn-brand w-100 d-flex align-items-center justify-content-center gap-2"
+                      >
+                        <i className="bi bi-phone" aria-hidden="true" />
+                        <span>Instal Aplikasi Native Sekarang</span>
+                      </button>
+                    </div>
+                  )}
 
                   {!isIOS && (
                     <div className="editorial-card-subtle p-3 mb-3">
                       <div className="fw-semibold small mb-2" style={{ color: 'var(--emerald-brand)' }}>
                         <i className="bi bi-android2 me-2" aria-hidden="true" />
-                        Pengguna Android (Chrome / Edge)
+                        Android &amp; Desktop (Chrome / Edge)
                       </div>
-                      <ol className="small mb-0 ps-3 d-flex flex-column gap-1" style={{ color: 'var(--ink-secondary)' }}>
+                      <ol
+                        className="small mb-0 ps-3 d-flex flex-column gap-1"
+                        style={{ color: 'var(--ink-secondary)' }}
+                      >
                         <li>
-                          Buka link aplikasi ini langsung di browser <strong>Google Chrome</strong> (bukan di dalam pratinjau).
+                          Buka link aplikasi di <strong>Google Chrome</strong> atau{' '}
+                          <strong>Microsoft Edge</strong> (di luar mode pratinjau).
                         </li>
                         <li>
-                          Ketuk ikon menu titik tiga (<strong>⋮</strong>) di pojok kanan atas Chrome.
+                          Ketuk ikon <strong>Instal Aplikasi</strong> di bilah alamat atau buka menu
+                          (<strong>⋮</strong>) lalu pilih <strong>Instal aplikasi</strong> (paket
+                          aplikasi native WebAPK, bukan sekadar pintasan).
                         </li>
                         <li>
-                          Pilih <strong>Instal aplikasi</strong> atau <strong>Tambahkan ke layar utama</strong>, lalu ketuk <strong>Instal</strong>.
+                          Aplikasi otomatis terpasang di daftar aplikasi perangkat dan dapat dibuka{' '}
+                          <strong>100% offline</strong>.
                         </li>
                       </ol>
                     </div>
@@ -115,17 +188,20 @@ export function PWAInstallButton({
                     <div className="editorial-card-subtle p-3">
                       <div className="fw-semibold small mb-2" style={{ color: 'var(--ink-primary)' }}>
                         <i className="bi bi-apple me-2" aria-hidden="true" />
-                        Pengguna iOS / iPhone / iPad (Safari)
+                        iPhone / iPad (Safari)
                       </div>
-                      <ol className="small mb-0 ps-3 d-flex flex-column gap-1" style={{ color: 'var(--ink-secondary)' }}>
+                      <ol
+                        className="small mb-0 ps-3 d-flex flex-column gap-1"
+                        style={{ color: 'var(--ink-secondary)' }}
+                      >
                         <li>
-                          Buka halaman ini menggunakan browser <strong>Safari</strong>.
+                          Buka halaman ini di browser <strong>Safari</strong>.
                         </li>
                         <li>
-                          Ketuk tombol <strong>Bagikan / Share</strong> (<i className="bi bi-box-arrow-up" aria-hidden="true" />) di bilah bawah Safari.
-                        </li>
-                        <li>
-                          Gulir ke bawah lalu pilih <strong>Tambah ke Layar Utama (Add to Home Screen)</strong>, kemudian ketuk <strong>Tambah</strong>.
+                          Ketuk tombol <strong>Bagikan / Share</strong> (
+                          <i className="bi bi-box-arrow-up" aria-hidden="true" />) lalu pilih{' '}
+                          <strong>Tambahkan Aplikasi Standalone</strong> di layar iOS agar berjalan
+                          layar penuh tanpa Safari dan tetap berjalan offline.
                         </li>
                       </ol>
                     </div>
@@ -138,7 +214,7 @@ export function PWAInstallButton({
                     className="btn btn-brand"
                     onClick={() => setShowGuide(false)}
                   >
-                    Mengerti
+                    Selesai
                   </button>
                 </div>
               </div>
@@ -164,10 +240,10 @@ export function OfflineIndicator() {
     >
       <div
         className="px-3 py-2 rounded-3 shadow-lg d-inline-flex align-items-center gap-2 text-white small fw-medium"
-        style={{ backgroundColor: '#b45309' }}
+        style={{ backgroundColor: '#14532d' }}
       >
         <i className="bi bi-wifi-off" aria-hidden="true" />
-        <span>Mode Offline — Menampilkan data buku kas tersimpan</span>
+        <span>Mode Offline Aktif — Aplikasi &amp; Buku Kas tersimpan lokal</span>
       </div>
     </div>
   );

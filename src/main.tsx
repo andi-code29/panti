@@ -9,7 +9,23 @@ import App from './App.tsx';
 
 registerSW({
   immediate: true,
+  onOfflineReady() {
+    window.dispatchEvent(new CustomEvent('baksos-offline-ready'));
+  },
+  onRegisteredSW(_swUrl, registration) {
+    if (registration?.active) {
+      window.dispatchEvent(new CustomEvent('baksos-offline-ready'));
+    }
+  },
 });
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data?.type === 'OFFLINE_READY') {
+      window.dispatchEvent(new CustomEvent('baksos-offline-ready'));
+    }
+  });
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -48,7 +48,7 @@ export function Navbar({ onOpenInfaqModal, onOpenExpenseModal }: NavbarProps) {
           {/* Zone 3: Menu Infaq & Menu Pengeluaran + Mobile Toggle */}
           <div className="d-flex align-items-center gap-2 flex-shrink-0">
             <div className="d-none d-xl-inline-flex">
-              <PWAInstallButton variant="outline" label="Unduh App" />
+              <PWAInstallButton variant="outline" label="Instal App" />
             </div>
 
             <button
@@ -111,7 +111,7 @@ export function Navbar({ onOpenInfaqModal, onOpenExpenseModal }: NavbarProps) {
               <i className="bi bi-receipt" aria-hidden="true" />
               <span>Pengeluaran</span>
             </button>
-            <PWAInstallButton variant="outline" label="Download Aplikasi" />
+            <PWAInstallButton variant="outline" label="Instal Aplikasi" />
           </nav>
         )}
       </div>

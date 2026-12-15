@@ -87,7 +87,7 @@ export function Footer({ onExportCsv, onOpenSourceInfo }: FooterProps) {
                 <i className="bi bi-code-square" aria-hidden="true" />
                 <span>Detail Kredit</span>
               </button>
-              <PWAInstallButton variant="footer" label="Install App" />
+              <PWAInstallButton variant="footer" label="Instal Aplikasi" />
             </div>
           </div>
         </div>

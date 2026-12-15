@@ -29,11 +29,31 @@ import {
 import { exportTransactionsToCsv, formatShortMonthID, getMonthKey } from './utils/formatters';
 
 const LOCAL_ENTRIES_STORAGE_KEY = 'baksos_kemas_zonac_local_entries_v1';
+const SYNCED_CACHE_STORAGE_KEY = 'baksos_kemas_zonac_live_cache_v1';
+
+function readCachedLiveSync(): Partial<LiveSyncResponse> | null {
+  try {
+    const raw = localStorage.getItem(SYNCED_CACHE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LiveSyncResponse>;
+    if (parsed && Array.isArray(parsed.transactions) && parsed.transactions.length > 0) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return null;
+}
 
 export default function App() {
-  const [excelTransactions, setExcelTransactions] = useState<Transaction[]>(() =>
-    INITIAL_TRANSACTIONS.map((t) => ({ ...t, source: 'excel' as const }))
-  );
+  const initialCachedSync = useMemo(() => readCachedLiveSync(), []);
+
+  const [excelTransactions, setExcelTransactions] = useState<Transaction[]>(() => {
+    if (initialCachedSync?.transactions && initialCachedSync.transactions.length > 0) {
+      return initialCachedSync.transactions;
+    }
+    return INITIAL_TRANSACTIONS.map((t) => ({ ...t, source: 'excel' as const }));
+  });
 
   const [localEntries, setLocalEntries] = useState<Transaction[]>(() => {
     try {
@@ -51,9 +71,15 @@ export default function App() {
   });
 
   const [isSyncing, setIsSyncing] = useState(false);
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const [liveSiteUrl, setLiveSiteUrl] = useState<string>(ORGANIZATION_INFO.sourceSiteUrl);
-  const [liveExcelUrl, setLiveExcelUrl] = useState<string>(ORGANIZATION_INFO.financialReportUrl);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(
+    () => initialCachedSync?.lastSyncedAt ?? null
+  );
+  const [liveSiteUrl, setLiveSiteUrl] = useState<string>(
+    () => initialCachedSync?.sourceSiteUrl ?? ORGANIZATION_INFO.sourceSiteUrl
+  );
+  const [liveExcelUrl, setLiveExcelUrl] = useState<string>(
+    () => initialCachedSync?.financialReportUrl ?? ORGANIZATION_INFO.financialReportUrl
+  );
 
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
   const [infaqModalOpen, setInfaqModalOpen] = useState(false);
@@ -67,6 +93,19 @@ export default function App() {
   const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto | null>(null);
   const [sourceModalOpen, setSourceModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleHashShortcut = () => {
+      if (window.location.hash === '#infaq') {
+        setInfaqModalOpen(true);
+      } else if (window.location.hash === '#pengeluaran') {
+        setExpenseModalOpen(true);
+      }
+    };
+    handleHashShortcut();
+    window.addEventListener('hashchange', handleHashShortcut);
+    return () => window.removeEventListener('hashchange', handleHashShortcut);
+  }, []);
 
   useEffect(() => {
     try {
@@ -95,6 +134,19 @@ export default function App() {
       const data = (await response.json()) as LiveSyncResponse;
       if (Array.isArray(data.transactions) && data.transactions.length > 0) {
         setExcelTransactions(data.transactions);
+        try {
+          localStorage.setItem(
+            SYNCED_CACHE_STORAGE_KEY,
+            JSON.stringify({
+              transactions: data.transactions,
+              lastSyncedAt: data.lastSyncedAt,
+              sourceSiteUrl: data.sourceSiteUrl,
+              financialReportUrl: data.financialReportUrl,
+            })
+          );
+        } catch {
+          // Ignore quota limits
+        }
       }
       if (data.sourceSiteUrl) setLiveSiteUrl(data.sourceSiteUrl);
       if (data.financialReportUrl) setLiveExcelUrl(data.financialReportUrl);
@@ -103,13 +155,13 @@ export default function App() {
       if (showFeedback) {
         setToastMessage(
           data.excelConnected
-            ? 'Data pemasukan & saldo berhasil disinkronkan dari Excel OneDrive & Situs Kemas Zona C.'
+            ? 'Data pemasukan & saldo berhasil disinkronkan dan disimpan untuk mode offline.'
             : 'Tersambung dengan Situs Kemas Zona C (menggunakan arsip terbaru).'
         );
       }
     } catch {
       if (showFeedback) {
-        setToastMessage('Sinkronisasi API sedang offline, menampilkan data buku kas terakhir.');
+        setToastMessage('Perangkat sedang offline — menampilkan buku kas yang tersimpan lokal.');
       }
     } finally {
       setIsSyncing(false);

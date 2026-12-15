@@ -11,6 +11,9 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
         registerType: 'autoUpdate',
         includeAssets: [
           'favicon.ico',
@@ -19,17 +22,21 @@ export default defineConfig(() => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'photos/*.jpg',
         ],
         manifest: {
           id: '/',
           name: 'Baksos Kemas Zona C — LKSA IZMI',
           short_name: 'Baksos ZC',
           description:
-            'Dashboard transparansi pemasukan, pengeluaran, dan dokumentasi Bakti Sosial Panti Asuhan Yatim Piatu dan Duafa LKSA IZMI.',
+            'Aplikasi transparansi pemasukan, pengeluaran, dan dokumentasi Bakti Sosial Panti Asuhan Yatim Piatu dan Duafa LKSA IZMI yang tersedia offline.',
           theme_color: '#14532d',
           background_color: '#f8faf9',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
           orientation: 'portrait-primary',
+          prefer_related_applications: false,
+          categories: ['finance', 'social'],
           start_url: '/',
           scope: '/',
           lang: 'id',
@@ -53,59 +60,33 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
-        },
-        workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//],
-          runtimeCaching: [
+          shortcuts: [
             {
-              urlPattern: /^\/api\/.*/i,
-              handler: 'NetworkOnly',
+              name: 'Catat Infaq',
+              short_name: 'Infaq',
+              description: 'Catat pemasukan infaq otomatis dengan bukti transfer',
+              url: '/#infaq',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
             {
-              urlPattern: /\/src\/assets\/.*\.(?:png|jpg|jpeg|webp|svg)$/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'baksos-photos-cache',
-                expiration: {
-                  maxEntries: 40,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
+              name: 'Catat Pengeluaran',
+              short_name: 'Pengeluaran',
+              description: 'Catat pengeluaran penyaluran panti dengan lampiran',
+              url: '/#pengeluaran',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
             {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
+              name: 'Buku Kas Lengkap',
+              short_name: 'Buku Kas',
+              description: 'Lihat catatan transaksi pemasukan dan pengeluaran',
+              url: '/#buku-kas',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
           ],
+        },
+        injectManifest: {
+          globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,webp,svg,woff,woff2}'],
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         },
         devOptions: {
           enabled: true,
