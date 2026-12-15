@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CashflowCharts } from './components/CashflowCharts';
 import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
@@ -11,37 +11,49 @@ import {
   TransactionDetailModal,
 } from './components/Modals';
 import { Navbar } from './components/Navbar';
+import { OfflineIndicator } from './components/PWAInstallButton';
 import { ProgramsAndGallery } from './components/ProgramsAndGallery';
 import { TransactionTable } from './components/TransactionTable';
 import {
   CHARITY_PROGRAMS,
   GALLERY_PHOTOS,
   INITIAL_TRANSACTIONS,
+  ORGANIZATION_INFO,
 } from './data/initialData';
 import {
   ExpenseCategory,
   GalleryPhoto,
+  LiveSyncResponse,
   Transaction,
 } from './types/finance';
 import { exportTransactionsToCsv, formatShortMonthID, getMonthKey } from './utils/formatters';
 
-const STORAGE_KEY = 'baksos_kemas_zonac_excel_v5';
+const LOCAL_ENTRIES_STORAGE_KEY = 'baksos_kemas_zonac_local_entries_v1';
 
 export default function App() {
-  const [transactions, setTransactions] = useState<Transaction[]>(() => {
+  const [excelTransactions, setExcelTransactions] = useState<Transaction[]>(() =>
+    INITIAL_TRANSACTIONS.map((t) => ({ ...t, source: 'excel' as const }))
+  );
+
+  const [localEntries, setLocalEntries] = useState<Transaction[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(LOCAL_ENTRIES_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return parsed;
         }
       }
     } catch {
-      // Fallback to initial dataset if storage unavailable
+      // Ignore storage read errors
     }
-    return INITIAL_TRANSACTIONS;
+    return [];
   });
+
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [liveSiteUrl, setLiveSiteUrl] = useState<string>(ORGANIZATION_INFO.sourceSiteUrl);
+  const [liveExcelUrl, setLiveExcelUrl] = useState<string>(ORGANIZATION_INFO.financialReportUrl);
 
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
   const [infaqModalOpen, setInfaqModalOpen] = useState(false);
@@ -58,11 +70,11 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+      localStorage.setItem(LOCAL_ENTRIES_STORAGE_KEY, JSON.stringify(localEntries));
     } catch {
       // Ignore storage quota errors
     }
-  }, [transactions]);
+  }, [localEntries]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -70,7 +82,49 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  const { periodOptions, periodMetrics } = useMemo(() => {
+  const syncWithApi = useCallback(async (forceRefresh = false, showFeedback = false) => {
+    setIsSyncing(true);
+    try {
+      const endpoint = forceRefresh
+        ? '/api/sync-keuangan?refresh=1'
+        : '/api/sync-keuangan';
+      const response = await fetch(endpoint, { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const data = (await response.json()) as LiveSyncResponse;
+      if (Array.isArray(data.transactions) && data.transactions.length > 0) {
+        setExcelTransactions(data.transactions);
+      }
+      if (data.sourceSiteUrl) setLiveSiteUrl(data.sourceSiteUrl);
+      if (data.financialReportUrl) setLiveExcelUrl(data.financialReportUrl);
+      if (data.lastSyncedAt) setLastSyncedAt(data.lastSyncedAt);
+
+      if (showFeedback) {
+        setToastMessage(
+          data.excelConnected
+            ? 'Data pemasukan & saldo berhasil disinkronkan dari Excel OneDrive & Situs Kemas Zona C.'
+            : 'Tersambung dengan Situs Kemas Zona C (menggunakan arsip terbaru).'
+        );
+      }
+    } catch {
+      if (showFeedback) {
+        setToastMessage('Sinkronisasi API sedang offline, menampilkan data buku kas terakhir.');
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    syncWithApi(false, false);
+  }, [syncWithApi]);
+
+  const transactions = useMemo<Transaction[]>(() => {
+    return [...localEntries, ...excelTransactions];
+  }, [localEntries, excelTransactions]);
+
+  const { periodOptions, periodMetrics, latestMonthKey } = useMemo(() => {
     const map = new Map<
       string,
       {
@@ -103,8 +157,9 @@ export default function App() {
     }
 
     const sortedMonths = Array.from(map.keys()).sort();
+    const latestMonthKey = sortedMonths[sortedMonths.length - 1] ?? '2026-12';
     const options: SheetOption[] = [
-      { key: 'all', label: 'Semua (Juli–Okt)' },
+      { key: 'all', label: `Terbaru (${formatShortMonthID(latestMonthKey)})` },
       ...sortedMonths.map((m) => ({ key: m, label: formatShortMonthID(m) })),
     ];
 
@@ -134,9 +189,6 @@ export default function App() {
       runningBalance = endingBalance;
     }
 
-    // Default ('all') shows the latest reconciled period (Oktober 2026):
-    // Sisa saldo sebelumnya Rp 1.323.800 + Pemasukan Oktober Rp 2.120.000 = Total s/d Oktober Rp 3.443.800
-    const latestMonthKey = sortedMonths[sortedMonths.length - 1];
     const activeMetrics =
       selectedPeriod !== 'all' && perMonthMetrics.has(selectedPeriod)
         ? perMonthMetrics.get(selectedPeriod)!
@@ -149,7 +201,7 @@ export default function App() {
               donorCount: 0,
             };
 
-    return { periodOptions: options, periodMetrics: activeMetrics };
+    return { periodOptions: options, periodMetrics: activeMetrics, latestMonthKey };
   }, [transactions, selectedPeriod]);
 
   const openInfaqModal = () => {
@@ -169,7 +221,7 @@ export default function App() {
     attachmentName: string;
   }) => {
     const today = new Date().toISOString().slice(0, 10);
-    const activeMonth = selectedPeriod !== 'all' ? selectedPeriod : '2026-10';
+    const activeMonth = selectedPeriod !== 'all' ? selectedPeriod : latestMonthKey;
     const nextNum = String(transactions.length + 1).padStart(3, '0');
 
     const newTx: Transaction = {
@@ -187,9 +239,10 @@ export default function App() {
       notes: `Bukti lampiran SS: ${payload.attachmentName}`,
       attachmentUrl: payload.attachmentUrl,
       attachmentName: payload.attachmentName,
+      source: 'local',
     };
 
-    setTransactions((prev) => [newTx, ...prev]);
+    setLocalEntries((prev) => [newTx, ...prev]);
     setInfaqModalOpen(false);
     setToastMessage(`Infaq dari ${payload.donorName} otomatis masuk ke Buku Kas & Saldo.`);
   };
@@ -202,7 +255,7 @@ export default function App() {
     attachmentName: string;
   }) => {
     const today = new Date().toISOString().slice(0, 10);
-    const activeMonth = selectedPeriod !== 'all' ? selectedPeriod : '2026-10';
+    const activeMonth = selectedPeriod !== 'all' ? selectedPeriod : latestMonthKey;
     const nextNum = String(transactions.length + 1).padStart(3, '0');
 
     const newTx: Transaction = {
@@ -220,22 +273,29 @@ export default function App() {
       notes: `File lampiran dokumentasi: ${payload.attachmentName}`,
       attachmentUrl: payload.attachmentUrl,
       attachmentName: payload.attachmentName,
+      source: 'local',
     };
 
-    setTransactions((prev) => [newTx, ...prev]);
+    setLocalEntries((prev) => [newTx, ...prev]);
     setExpenseModalOpen(false);
     setToastMessage('Pengeluaran otomatis tercatat ke Buku Kas & mengurangi saldo.');
   };
 
   const handleDeleteTransaction = (id: string) => {
-    setTransactions((prev) => prev.filter((item) => item.id !== id));
-    setToastMessage('Transaksi berhasil dihapus dari buku kas.');
+    const isLocal = localEntries.some((item) => item.id === id);
+    if (isLocal) {
+      setLocalEntries((prev) => prev.filter((item) => item.id !== id));
+      setToastMessage('Catatan tambahan berhasil dihapus dari buku kas.');
+    } else {
+      setExcelTransactions((prev) => prev.filter((item) => item.id !== id));
+      setToastMessage('Baris disembunyikan sementara (klik Sinkronkan Excel untuk memuat ulang).');
+    }
   };
 
   const handleResetData = () => {
-    setTransactions(INITIAL_TRANSACTIONS);
+    setLocalEntries([]);
     setSelectedPeriod('all');
-    setToastMessage('Data buku kas dikembalikan sesuai laporan resmi s/d Oktober 2026.');
+    syncWithApi(true, true);
   };
 
   const handleExportCsv = (rows: Transaction[] = transactions) => {
@@ -256,10 +316,16 @@ export default function App() {
           onOpenInfaqModal={openInfaqModal}
           onOpenExpenseModal={() => openExpenseModal()}
           onExportCsv={() => handleExportCsv(transactions)}
+          onSyncNow={() => syncWithApi(true, true)}
+          isSyncing={isSyncing}
+          lastSyncedAt={lastSyncedAt}
+          sourceSiteUrl={liveSiteUrl}
+          financialReportUrl={liveExcelUrl}
         />
 
         <KpiStrip
           selectedPeriod={selectedPeriod}
+          latestMonthKey={latestMonthKey}
           onSelectPeriod={setSelectedPeriod}
           periodOptions={periodOptions}
           openingBalance={periodMetrics.openingBalance}
@@ -331,6 +397,8 @@ export default function App() {
         isOpen={sourceModalOpen}
         onClose={() => setSourceModalOpen(false)}
       />
+
+      <OfflineIndicator />
 
       {/* Feedback Toast */}
       {toastMessage && (

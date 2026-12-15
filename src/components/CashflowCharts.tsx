@@ -162,7 +162,7 @@ export function CashflowCharts({
                       Arus Kas &amp; Sisa Saldo per Sheet Excel
                     </h2>
                     <p className="mb-0" style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-                      Grafik donasi masuk, penyaluran, dan akumulasi saldo akhir Juli–Oktober 2026
+                      Grafik donasi masuk, penyaluran, dan akumulasi saldo akhir per sheet Excel
                     </p>
                   </div>
 
@@ -173,7 +173,7 @@ export function CashflowCharts({
                         onClick={() => setPeriodRange('all')}
                         className={`segmented-btn ${periodRange === 'all' ? 'active' : ''}`}
                       >
-                        Juli–Okt
+                        Semua Sheet
                       </button>
                       <button
                         type="button"
@@ -459,7 +459,7 @@ export function CashflowCharts({
                   </h2>
                   <p className="mb-0" style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
                     {selectedPeriod === 'all'
-                      ? 'Rekonsiliasi sheet Juli–Oktober 2026'
+                      ? 'Rekonsiliasi seluruh sheet Excel aktif'
                       : `Rincian sheet ${formatMonthYearID(selectedPeriod)}`}
                   </p>
                 </div>
@@ -593,8 +593,8 @@ export function CashflowCharts({
 
               <div className="pt-3 mt-4 border-top" style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
                 {rightTab === 'sheet'
-                  ? 'Oktober: Sisa Sep Rp 1.323.800 + Donasi Rp 2.120.000 = Rp 3.443.800.'
-                  : 'Otomatis diperbarui setiap ada Infaq atau Pengeluaran baru.'}
+                  ? 'Sisa saldo bulan lalu + donasi − pengeluaran = saldo akhir sheet.'
+                  : 'Otomatis diperbarui dari sinkronisasi Excel & input Infaq/Pengeluaran.'}
               </div>
             </div>
           </div>

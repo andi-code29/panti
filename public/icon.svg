@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14532d" />
+      <stop offset="100%" stop-color="#0d3b20" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)" />
+  <rect x="28" y="28" width="456" height="456" rx="88" fill="none" stroke="#86efac" stroke-opacity="0.24" stroke-width="4" />
+  <!-- Shield / Arch Emblem -->
+  <path d="M256 98c-48 36-104 48-132 54v114c0 88 60 144 132 168 72-24 132-80 132-168V152c-28-6-84-18-132-54z" fill="#ffffff" fill-opacity="0.1" stroke="#dcfce7" stroke-width="8" stroke-linejoin="round" />
+  <!-- Heart inside emblem -->
+  <path d="M256 322c-6-5-76-48-76-102 0-28 22-48 48-48 16 0 24 9 28 16 4-7 12-16 28-16 26 0 48 20 48 48 0 54-70 97-76 102z" fill="#86efac" />
+  <!-- Warm accent dot -->
+  <circle cx="256" cy="240" r="14" fill="#14532d" />
+</svg>

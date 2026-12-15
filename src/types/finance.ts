@@ -34,6 +34,24 @@ export interface Transaction {
   notes?: string;
   attachmentUrl?: string; // Bukti lampiran SS Infaq atau file dokumentasi Pengeluaran
   attachmentName?: string;
+  source?: 'excel' | 'local';
+}
+
+export interface LiveSyncResponse {
+  siteConnected: boolean;
+  excelConnected: boolean;
+  syncStatus: 'live' | 'fallback';
+  lastSyncedAt: string;
+  sourceSiteUrl: string;
+  financialReportUrl: string;
+  driveFolders: {
+    aug31?: string;
+    sep11?: string;
+    oct23?: string;
+    receipts?: string;
+  };
+  sheetNames: string[];
+  transactions: Transaction[];
 }
 
 export interface CharityProgram {

@@ -1,22 +1,24 @@
 import { formatMonthYearID, formatRupiah } from '../utils/formatters';
 
 export interface SheetOption {
-  key: string; // 'all' | '2026-07' | '2026-08' | '2026-09' | '2026-10'
+  key: string; // 'all' | '2026-07' | '2026-08' | ...
   label: string;
 }
 
 interface KpiStripProps {
   selectedPeriod: string;
+  latestMonthKey: string;
   onSelectPeriod: (period: string) => void;
   periodOptions: SheetOption[];
-  openingBalance: number; // Sisa saldo sebelumnya (Rp 1.323.800 untuk Oktober / s/d Oktober)
-  newDonations: number; // Donasi masuk bulan aktif (Rp 2.120.000 untuk Oktober)
-  endingBalance: number; // Total saldo akhir (Rp 3.443.800 s/d Oktober)
+  openingBalance: number;
+  newDonations: number;
+  endingBalance: number;
   donorCount: number;
 }
 
 export function KpiStrip({
   selectedPeriod,
+  latestMonthKey,
   onSelectPeriod,
   periodOptions,
   openingBalance,
@@ -25,7 +27,9 @@ export function KpiStrip({
   donorCount,
 }: KpiStripProps) {
   const isAll = selectedPeriod === 'all';
-  const isOctoberOrAll = isAll || selectedPeriod === '2026-10';
+  const activeMonthKey = isAll ? latestMonthKey : selectedPeriod;
+  const activeMonthLabel = activeMonthKey ? formatMonthYearID(activeMonthKey) : 'Terbaru';
+  const activeMonthShort = activeMonthLabel.split(' ')[0] || 'Terbaru';
 
   return (
     <section id="ringkasan" className="pb-4">
@@ -37,7 +41,7 @@ export function KpiStrip({
               Periode Sheet Excel:
             </span>{' '}
             <span className="text-muted">
-              Pilih bulan untuk melihat sisa saldo bawaan dan total kas per sheet
+              Tersinkron otomatis dengan sheet terbaru di OneDrive Excel
             </span>
           </div>
 
@@ -61,11 +65,9 @@ export function KpiStrip({
             <div className="editorial-card p-4 h-100">
               <div className="d-flex align-items-center justify-content-between mb-2">
                 <span className="fw-medium" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                  {selectedPeriod === '2026-07'
+                  {activeMonthKey === '2026-07'
                     ? 'Saldo Awal (Pra-Juli)'
-                    : isOctoberOrAll
-                      ? 'Sisa Saldo Bulan Oktober'
-                      : 'Sisa Saldo Bulan Lalu'}
+                    : 'Sisa Saldo Bulan Lalu'}
                 </span>
                 <span className="fw-semibold" style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
                   Carry-Over
@@ -78,21 +80,19 @@ export function KpiStrip({
                 {formatRupiah(openingBalance)}
               </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                {selectedPeriod === '2026-07'
+                {activeMonthKey === '2026-07'
                   ? 'Saldo pertama tercatat di Sheet Juli'
-                  : isOctoberOrAll
-                    ? 'Sisa saldo akhir September masuk Oktober'
-                    : 'Sisa saldo carry-over dari bulan sebelumnya'}
+                  : `Sisa saldo sebelumnya masuk sheet ${activeMonthShort}`}
               </div>
             </div>
           </div>
 
-          {/* Card 2: Pemasukan / Infaq Masuk */}
+          {/* Card 2: Pemasukan / Donasi Masuk */}
           <div className="col-12 col-sm-6 col-xl-3">
             <div className="editorial-card p-4 h-100">
               <div className="d-flex align-items-center justify-content-between mb-2">
                 <span className="fw-medium" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                  {isOctoberOrAll ? 'Pemasukan Bulan Oktober' : 'Donasi Masuk Bulan Ini'}
+                  Pemasukan {activeMonthShort}
                 </span>
                 <span className="fw-semibold" style={{ fontSize: '0.78rem', color: 'var(--income-text)' }}>
                   <i className="bi bi-arrow-down-left me-1" aria-hidden="true" />
@@ -106,17 +106,17 @@ export function KpiStrip({
                 {formatRupiah(newDonations)}
               </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                <span className="font-mono-tabular fw-medium text-dark">{donorCount}</span> entri donasi &amp; infaq tercatat otomatis
+                <span className="font-mono-tabular fw-medium text-dark">{donorCount}</span> entri donasi &amp; infaq di sheet ini
               </div>
             </div>
           </div>
 
-          {/* Card 3: Total Saldo s/d Oktober */}
+          {/* Card 3: Total Saldo s/d Bulan Aktif */}
           <div className="col-12 col-sm-6 col-xl-3">
             <div className="editorial-card p-4 h-100">
               <div className="d-flex align-items-center justify-content-between mb-2">
                 <span className="fw-medium" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                  {isOctoberOrAll ? 'Total sampai Oktober' : 'Sisa Saldo Akhir Sheet'}
+                  {isAll ? `Total sampai ${activeMonthShort}` : `Sisa Saldo ${activeMonthShort}`}
                 </span>
                 <span
                   className="fw-semibold"
@@ -138,9 +138,7 @@ export function KpiStrip({
                 {formatRupiah(endingBalance)}
               </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                {isOctoberOrAll
-                  ? `Sisa saldo ${formatRupiah(openingBalance)} + donasi Oktober`
-                  : 'Otomatis diperbarui dari Infaq & Pengeluaran'}
+                Sisa lalu {formatRupiah(openingBalance)} + masuk − keluar
               </div>
             </div>
           </div>
@@ -160,11 +158,11 @@ export function KpiStrip({
                 className="font-mono-tabular fw-semibold mb-2"
                 style={{ fontSize: '1.35rem', color: 'var(--ink-primary)' }}
               >
-                {isAll ? 'LKSA IZMI' : formatMonthYearID(selectedPeriod)}
+                {isAll ? 'LKSA IZMI' : activeMonthLabel}
               </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
                 {isAll
-                  ? 'Laporan s/d Oktober 2026 · Kota Bumi'
+                  ? `Laporan aktif s/d ${activeMonthLabel} · Kota Bumi`
                   : 'Yayasan Panti Asuhan LKSA IZMI'}
               </div>
             </div>

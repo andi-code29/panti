@@ -1,17 +1,35 @@
 import { ORGANIZATION_INFO } from '../data/initialData';
+import { PWAInstallButton } from './PWAInstallButton';
 import { ResilientImage } from './ResilientImage';
 
 interface HeroSectionProps {
   onOpenInfaqModal: () => void;
   onOpenExpenseModal: () => void;
   onExportCsv: () => void;
+  onSyncNow: () => void;
+  isSyncing: boolean;
+  lastSyncedAt: string | null;
+  sourceSiteUrl?: string;
+  financialReportUrl?: string;
 }
 
 export function HeroSection({
   onOpenInfaqModal,
   onOpenExpenseModal,
   onExportCsv,
+  onSyncNow,
+  isSyncing,
+  lastSyncedAt,
+  sourceSiteUrl = ORGANIZATION_INFO.sourceSiteUrl,
+  financialReportUrl = ORGANIZATION_INFO.financialReportUrl,
 }: HeroSectionProps) {
+  const formattedSyncTime = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null;
+
   return (
     <section id="top" className="py-4 py-lg-5">
       <div className="container-xl">
@@ -70,9 +88,9 @@ export function HeroSection({
                     maxWidth: '58ch',
                   }}
                 >
-                  Setiap transaksi lewat tombol <strong>Infaq</strong> dan{' '}
-                  <strong>Pengeluaran</strong> tercatat otomatis ke Buku Kas serta disinkronkan
-                  dengan file resmi <strong>LAP KEUANGAN PANTI ASUHAN 2026.xlsx</strong>.
+                  Terkoneksi via API langsung dengan situs resmi Baksos Kemas Zona C dan file{' '}
+                  <strong>LAP KEUANGAN PANTI ASUHAN 2026.xlsx</strong> sehingga nominal sisa saldo
+                  serta pemasukan selalu selaras otomatis.
                 </p>
               </div>
 
@@ -94,8 +112,17 @@ export function HeroSection({
                     <i className="bi bi-receipt" aria-hidden="true" />
                     <span>Pengeluaran</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={onSyncNow}
+                    disabled={isSyncing}
+                    className="btn btn-brand-outline d-inline-flex align-items-center gap-2 text-nowrap"
+                  >
+                    <i className="bi bi-arrow-repeat" aria-hidden="true" />
+                    <span>{isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Excel'}</span>
+                  </button>
                   <a
-                    href={ORGANIZATION_INFO.financialReportUrl}
+                    href={financialReportUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-brand-outline d-inline-flex align-items-center gap-2 text-nowrap"
@@ -111,6 +138,7 @@ export function HeroSection({
                     <i className="bi bi-download" aria-hidden="true" />
                     <span>Unduh CSV</span>
                   </button>
+                  <PWAInstallButton variant="outline" label="Download App (Android/iOS)" />
                 </div>
 
                 <div
@@ -119,16 +147,20 @@ export function HeroSection({
                 >
                   <span>Kota Bumi, Tangerang, Banten</span>
                   <span aria-hidden="true">·</span>
-                  <span>Periode Juli–Oktober 2026</span>
+                  <span>
+                    {formattedSyncTime
+                      ? `Sinkronisasi API pukul ${formattedSyncTime}`
+                      : 'Terkoneksi API Excel & Situs'}
+                  </span>
                   <span aria-hidden="true">·</span>
                   <a
-                    href={ORGANIZATION_INFO.sourceSiteUrl}
+                    href={sourceSiteUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-decoration-underline"
                     style={{ color: 'var(--emerald-brand)' }}
                   >
-                    Sumber Situs Kemas Zona C
+                    Situs Baksos Kemas Zona C
                   </a>
                 </div>
               </div>

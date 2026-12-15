@@ -1,4 +1,5 @@
 import { ORGANIZATION_INFO } from '../data/initialData';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface FooterProps {
   onExportCsv: () => void;
@@ -86,6 +87,7 @@ export function Footer({ onExportCsv, onOpenSourceInfo }: FooterProps) {
                 <i className="bi bi-code-square" aria-hidden="true" />
                 <span>Detail Kredit</span>
               </button>
+              <PWAInstallButton variant="footer" label="Install App" />
             </div>
           </div>
         </div>

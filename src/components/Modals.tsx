@@ -495,7 +495,11 @@ export function TransactionDetailModal({
   if (!transaction) return null;
 
   const isIncome = transaction.type === 'pemasukan';
-  const isImageAttachment = transaction.attachmentUrl?.startsWith('data:image/');
+  const isImageAttachment = transaction.attachmentUrl?.startsWith('data:image/') ?? false;
+  const isPdfAttachment =
+    transaction.attachmentUrl?.startsWith('data:application/pdf') ?? false;
+  const isHttpsAttachment = transaction.attachmentUrl?.startsWith('https://') ?? false;
+  const hasSafeAttachment = isImageAttachment || isPdfAttachment || isHttpsAttachment;
 
   return (
     <>
@@ -567,11 +571,11 @@ export function TransactionDetailModal({
                 )}
               </dl>
 
-              {transaction.attachmentUrl && (
+              {hasSafeAttachment && transaction.attachmentUrl && (
                 <div className="mt-4 pt-3 border-top">
                   <div className="small fw-semibold mb-2">
                     <i className="bi bi-paperclip me-1" aria-hidden="true" />
-                    {isIncome ? 'Bukti Lampiran SS Infaq' : 'File Lampiran Dokumentasi'}
+                    {isIncome ? 'Bukti Lampiran Infaq / Kas Masuk' : 'File Lampiran Dokumentasi'}
                   </div>
                   {isImageAttachment ? (
                     <img
@@ -580,6 +584,16 @@ export function TransactionDetailModal({
                       className="w-100 rounded-3 border object-fit-contain bg-light"
                       style={{ maxHeight: '240px' }}
                     />
+                  ) : isHttpsAttachment ? (
+                    <a
+                      href={transaction.attachmentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-brand-outline btn-sm d-inline-flex align-items-center gap-2"
+                    >
+                      <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
+                      <span>{transaction.attachmentName || 'Buka Bukti Lampiran'}</span>
+                    </a>
                   ) : (
                     <a
                       href={transaction.attachmentUrl}
